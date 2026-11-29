@@ -66,6 +66,10 @@ PACKAGES = [
     "xorg-server",
     "xorg-xinit",
     "xterm",
+    # automação do wizard (fase 4): o mouse físico do QEMU não entrega
+    # eventos ao Xorg (vmmouse), então dirigir o Calamares em VM exige
+    # XTEST — o xdotool fornece mousemove/click/key reais.
+    "xdotool",
     # o módulo `users` do Calamares escreve /etc/sudoers e falha com
     # "Cannot create sudoers file for writing." se o pacote não estiver lá —
     # o job aborta e a instalação inteira cai em emergência. No Debian/Ubuntu
@@ -261,8 +265,17 @@ if [ -z "$DISPLAY" ] && [ "$(tty)" = "/dev/tty1" ] && [ -e /run/archiso ]; then
     # página marca "not connected" e a instalação morre em "target not found"
     # (o alvo sai do squashfs sem /var/lib/pacman/sync). Esperamos aqui, pela
     # conectividade plena (sem -s, que só esperaria o startup do NM).
-    echo "DistroForge: aguardando a rede..."
-    nm-online -q --timeout=30 || echo "DistroForge: sem rede seguindo mesmo assim."
+    # Wi-Fi antes do instalador (idem Debian/Ubuntu): com interface mas sem
+    # conectividade, abre o nmtui — o usuário conecta e sai (Esc) para o
+    # instalador seguir. Aqui somos root, sem sudo.
+    if nmcli -t -f TYPE device 2>/dev/null | grep -qE '^(wifi|ethernet)$'; then
+      if ! nm-online -q --timeout=30; then
+        echo "DistroForge: sem rede — abrindo nmtui (conecte e saia para continuar)."
+        nmtui || true
+      fi
+    else
+      echo "DistroForge: sem interface de rede seguindo mesmo assim."
+    fi
     echo "DistroForge: iniciando o instalador..."
     exec xinit /usr/bin/calamares -- :0 vt1
   fi

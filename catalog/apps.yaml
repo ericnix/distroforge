@@ -330,3 +330,137 @@ apps:
       arch: [syncthing]
       fedora: [syncthing]
       opensuse: [syncthing]
+
+  - id: audacity
+    label: Audacity
+    category: media
+    size: { debian: 95, ubuntu: 98, arch: 85, fedora: 95, opensuse: 90 }
+    pkgs:
+      debian: [audacity]
+      ubuntu: [audacity]
+      arch: [audacity]
+      fedora: [audacity]
+      opensuse: [audacity]
+
+  - id: inkscape
+    label: Inkscape
+    category: media
+    size: { debian: 140, ubuntu: 145, arch: 120, fedora: 135, opensuse: 130 }
+    pkgs:
+      debian: [inkscape]
+      ubuntu: [inkscape]
+      arch: [inkscape]
+      fedora: [inkscape]
+      opensuse: [inkscape]
+
+  - id: blender
+    label: Blender
+    category: media
+    size: { debian: 280, ubuntu: 285, arch: 320, fedora: 290, opensuse: 285 }
+    pkgs:
+      debian: [blender]
+      ubuntu: [blender]
+      arch: [blender]
+      fedora: [blender]
+      opensuse: [blender]
+
+  - id: krita
+    label: Krita
+    category: media
+    size: { debian: 230, ubuntu: 235, arch: 210, fedora: 225, opensuse: 220 }
+    pkgs:
+      debian: [krita]
+      ubuntu: [krita]
+      arch: [krita]
+      fedora: [krita]
+      opensuse: [krita]
+
+  - id: nodejs
+    label: Node.js
+    category: dev
+    size: { debian: 60, ubuntu: 62, arch: 55, fedora: 60, opensuse: 58 }
+    pkgs:
+      debian: [nodejs]
+      ubuntu: [nodejs]
+      arch: [nodejs]
+      fedora: [nodejs]
+      opensuse: [nodejs-default]
+
+  - id: golang
+    label: Go
+    category: dev
+    size: { debian: 110, ubuntu: 110, arch: 100, fedora: 105, opensuse: 105 }
+    pkgs:
+      debian: [golang-go]
+      ubuntu: [golang-go]
+      arch: [go]
+      fedora: [golang]
+      opensuse: [go]
+
+  - id: rust
+    label: Rust
+    category: dev
+    size: { debian: 140, ubuntu: 140, arch: 130, fedora: 135, opensuse: 135 }
+    pkgs:
+      # rustc e cargo são pacotes separados no Debian/Ubuntu; no Arch o
+      # `rust` já provê cargo (pacman -Si: Provides cargo).
+      debian: [rustc, cargo]
+      ubuntu: [rustc, cargo]
+      arch: [rust]
+      fedora: [rust, cargo]
+      opensuse: [rust, cargo]
+
+  - id: wine
+    label: Wine
+    category: games
+    size: { debian: 240, ubuntu: 245, arch: 220, fedora: 235, opensuse: 230 }
+    pkgs:
+      debian: [wine]
+      ubuntu: [wine]
+      arch: [wine]
+      fedora: [wine]
+      opensuse: [wine]
+
+  - id: qbittorrent
+    label: qBittorrent
+    category: utils
+    size: { debian: 35, ubuntu: 36, arch: 30, fedora: 34, opensuse: 34 }
+    pkgs:
+      debian: [qbittorrent]
+      ubuntu: [qbittorrent]
+      arch: [qbittorrent]
+      fedora: [qbittorrent]
+      opensuse: [qbittorrent]
+
+  - id: filezilla
+    label: FileZilla
+    category: utils
+    size: { debian: 45, ubuntu: 46, arch: 40, fedora: 44, opensuse: 44 }
+    pkgs:
+      debian: [filezilla]
+      ubuntu: [filezilla]
+      arch: [filezilla]
+      fedora: [filezilla]
+      opensuse: [filezilla]
+
+  - id: remmina
+    label: Remmina
+    category: utils
+    size: { debian: 35, ubuntu: 36, arch: 30, fedora: 34, opensuse: 34 }
+    pkgs:
+      debian: [remmina]
+      ubuntu: [remmina]
+      arch: [remmina]
+      fedora: [remmina]
+      opensuse: [remmina]
+
+  - id: calibre
+    label: Calibre
+    category: utils
+    size: { debian: 170, ubuntu: 175, arch: 160, fedora: 170, opensuse: 165 }
+    pkgs:
+      debian: [calibre]
+      ubuntu: [calibre]
+      arch: [calibre]
+      fedora: [calibre]
+      opensuse: [calibre]

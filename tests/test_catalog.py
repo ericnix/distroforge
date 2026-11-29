@@ -81,3 +81,31 @@ def test_catalogo_com_base_desconhecida_falha(tmp_path, catalog: Catalog):
 
     with pytest.raises(CatalogError, match="base desconhecida 'gentoo'"):
         Catalog(root)
+
+
+def test_catalogo_rico_40_apps(catalog: Catalog):
+    """Entregável da fase 4: ~40 apps com pacotes para todas as bases."""
+    assert len(catalog.apps) >= 40
+
+    for base in catalog.bases:
+        available = catalog.apps_for(base.id)
+        assert len(available) >= 38, (
+            f"{base.id} tem só {len(available)} apps (faltam pacotes?)"
+        )
+
+
+def test_apps_novos_da_fase_4_estao_completos(catalog: Catalog):
+    """Os apps adicionados na fase 4 precisam de pkgs e size nas 5 bases."""
+    fase4 = [
+        "audacity", "inkscape", "blender", "krita", "nodejs",
+        "golang", "rust", "wine", "qbittorrent", "filezilla",
+        "remmina", "calibre",
+    ]
+    bases = [base.id for base in catalog.bases]
+
+    for app_id in fase4:
+        app = catalog.app(app_id)
+        assert app is not None, f"app '{app_id}' sumiu do catálogo"
+        for base_id in bases:
+            assert app.packages(base_id), f"{app_id} sem pacote para {base_id}"
+            assert app.size_for(base_id) > 0, f"{app_id} sem size para {base_id}"

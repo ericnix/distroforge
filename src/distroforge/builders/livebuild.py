@@ -49,6 +49,10 @@ LIVE_PACKAGES = [
     "xserver-xorg-legacy",
     "xinit",
     "xterm",
+    # automação do wizard (fase 4): o mouse físico do QEMU não entrega
+    # eventos ao Xorg (vmmouse), então dirigir o Calamares em VM exige
+    # XTEST — o xdotool fornece mousemove/click/key reais. ~100KB.
+    "xdotool",
     # o Qt precisa de uma TTF senão TODO o texto do Calamares vira caixa
     # vazia (tofu). Aqui ela entrava por dependência acidental
     # (calamares-settings-debian/xfonts-base) — declarar de propósito, senão
@@ -308,6 +312,16 @@ if [ -z "$DISPLAY" ] && [ "$(tty)" = "/dev/tty1" ] && [ "$(id -u)" -ne 0 ]; then
     : > /tmp/distroforge-x-tentado
     if [ -z "$XDG_RUNTIME_DIR" ] && [ -d "/run/user/$(id -u)" ]; then
       export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    fi
+    # Wi-Fi antes do instalador: o netinstall baixa da rede. Com interface
+    # de rede mas sem conectividade, abre o nmtui — o usuário conecta e
+    # sai (Esc) para o instalador seguir. Sem interface não há o que
+    # configurar e o boot segue direto. O sudo é o do live (NOPASSWD).
+    if nmcli -t -f TYPE device 2>/dev/null | grep -qE '^(wifi|ethernet)$'; then
+      if ! nm-online -q --timeout=15; then
+        echo "DistroForge: sem rede — abrindo nmtui (conecte e saia para continuar)."
+        sudo nmtui || true
+      fi
     fi
     echo "DistroForge: iniciando o instalador..."
     exec xinit /usr/local/bin/distroforge-session -- :0 vt1

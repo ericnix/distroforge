@@ -5,19 +5,20 @@ programas, e gere uma ISO **netinstall** com instalador. O sistema instalado atu
 dos repositórios da própria base — é remaster com instalador, não uma distro
 independente.
 
-> **Status:** o site está publicado em **https://distroforge-site.pages.dev**. Fases 0–3
+> **Status:** o site está publicado em **https://distroforge-site.pages.dev**. Fases 0–4
 > concluídas: **Debian, Ubuntu e Arch** geram ISO, instalam pelo Calamares baixando os
 > pacotes da base e o sistema instalado boota no KDE Plasma (validado de ponta a ponta
-> em VM — ver [`docs/FASE3.md`](docs/FASE3.md)). Faltam a matriz de testes de boot,
-> UEFI/Secure Boot e Wi-Fi no live (fase 4); Fedora e openSUSE são as fases 5 e 6.
+> em VM — ver [`docs/FASE3.md`](docs/FASE3.md)), com **BIOS+UEFI+Secure Boot**, **Wi-Fi
+> no live**, **apt update/upgrade**, **catálogo de 40 apps** e **fallback offline**
+> (fase 4). Fedora e openSUSE são as fases 5 e 6.
 > Veja [`docs/PLAN.md`](docs/PLAN.md).
 
 ## O que tem aqui
 
 - `site/` — página interativa (Astro + Svelte 5 + Tailwind 4), publicada no Cloudflare Pages.
 - `src/distroforge/` — núcleo do construtor: perfil neutro, catálogo, adapters e CLI.
-- `tests/` — testes do núcleo (57 casos: geração de árvore, sequências do Calamares,
-  configs por base). **Não** rodam um install real — a validação de boot está em
+- `tests/` — testes do núcleo (68 casos: geração de árvore, sequências do Calamares,
+  catálogo, configs por base). **Não** rodam um install real — a validação de boot está em
   `docs/FASE3.md` e os scripts de VM em `df-poc/`.
 - `catalog/` — fonte única de verdade: bases, desktops, window managers e apps, com o
   nome do pacote em cada distro.

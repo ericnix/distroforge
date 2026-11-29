@@ -650,3 +650,133 @@ def test_dry_run_debian(tmp_path, orchestrator: Orchestrator, profile: Profile):
     command = " ".join(result.command)
     assert "debian:trixie-slim" in command
     assert "--privileged" in command
+
+
+def test_passo_de_wifi_antes_do_instalador(
+    tmp_path, orchestrator: Orchestrator, profile: Profile
+):
+    """Fase 4: com rede mas sem conectividade, o live abre o nmtui antes
+    do Calamares — o netinstall precisa de rede e o usuário deve poder
+    conectar o Wi-Fi sem sair do fluxo. Sem interface de rede não há o
+    que configurar e o boot segue direto."""
+    root = orchestrator.generate(profile, tmp_path).workdir
+    hook = (
+        root / "config" / "includes.chroot" / "lib" / "live" / "config"
+        / "9999-distroforge"
+    ).read_text(encoding="utf-8")
+
+    assert "nmcli -t -f TYPE device" in hook
+    assert "nm-online -q --timeout=15" in hook
+    # sudo: o usuário live é `user`, não root (NOPASSWD no hook)
+    assert "sudo nmtui" in hook
+    # o nmtui precisa vir ANTES do xinit
+    assert hook.index("nmtui") < hook.index("exec xinit")
+
+
+def test_passo_de_wifi_antes_do_instalador_arch(tmp_path, orchestrator: Orchestrator):
+    """O mesmo passo no Arch — lá o live é root, sem sudo."""
+    arch = Profile(
+        name="PoC Arch", base="arch", variant="rolling",
+        desktop="kde", apps=["firefox"],
+    )
+    root = orchestrator.generate(arch, tmp_path).workdir
+    setup = (
+        root / "profile" / "airootfs" / "usr" / "local" / "bin"
+        / "distroforge-live-setup"
+    ).read_text(encoding="utf-8")
+
+    assert "nmcli -t -f TYPE device" in setup
+    assert "nm-online -q --timeout=30" in setup
+    assert "nmtui || true" in setup
+    # o live é root; `sudo nmtui` seria ruído aqui (é o padrão do Debian)
+    assert "sudo nmtui" not in setup
+    assert setup.index("nmtui") < setup.index("exec xinit")
+
+
+def test_fallback_offline_minimal_pula_packages_sem_rede(
+    tmp_path, orchestrator: Orchestrator, profile: Profile
+):
+    """Fase 4: offline_fallback=minimal (default) → skip_if_no_internet.
+
+    O Calamares pula o módulo packages inteiro (return None = sucesso)
+    quando hasInternet é false — sem isso um cabo desconectado aborta o
+    install depois do unpackfs, sem bootloader, com o disco sem sistema.
+    """
+    root = orchestrator.generate(profile, tmp_path).workdir
+    conf = yaml.safe_load(_calamares(root, "modules/packages.conf").read_text())
+
+    assert conf["skip_if_no_internet"] is True
+    # o update_db continua sendo do próprio módulo (condicionado a hasInternet)
+    assert "update_db" not in conf  # apt: sem update_db (lists do live)
+
+
+def test_fallback_offline_none_nao_pula_packages(tmp_path, orchestrator: Orchestrator):
+    """offline_fallback=none → sem rede o packages roda e falha com erro
+    visível (o usuário pediu para não ter fallback)."""
+    strict = Profile(
+        name="PoC", base="debian", variant="trixie",
+        desktop="kde", apps=["firefox"], offline_fallback="none",
+    )
+    root = orchestrator.generate(strict, tmp_path).workdir
+    conf = yaml.safe_load(_calamares(root, "modules/packages.conf").read_text())
+
+    assert conf["skip_if_no_internet"] is False
+
+
+@pytest.mark.parametrize("base", ["debian", "ubuntu", "arch"])
+def test_welcome_conf_grava_hasinternet_em_todas_as_bases(
+    tmp_path, orchestrator: Orchestrator, base: str
+):
+    """`internet` em `check:` é o que faz o Calamares gravar `hasInternet`.
+
+    `GeneralRequirements::checkHasInternet()` é o ÚNICO código que escreve
+    a flag no GlobalStorage, e ele só roda para os nomes listados em
+    `check:`. Sem a chave, `skip_if_no_internet` do packages
+    (`not gs.value("hasInternet")`) é sempre verdadeiro e os pacotes são
+    pulados MESMO COM REDE — era o que a ISO Ubuntu fazia: o welcome.conf
+    stock do Debian/Ubuntu checa só `storage, ram, power, root`.
+    `internet` fica fora de `required:` de propósito, para o fallback
+    offline atravessar a página de boas-vindas sem ser bloqueado.
+    """
+    profile = Profile(name=f"PoC {base}", base=base, desktop="kde", apps=["firefox"])
+    root = orchestrator.generate(profile, tmp_path).workdir
+    path = (
+        _calamares_arch(root, "modules/welcome.conf")
+        if base == "arch"
+        else _calamares(root, "modules/welcome.conf")
+    )
+    conf = yaml.safe_load(path.read_text(encoding="utf-8"))["requirements"]
+
+    assert "internet" in conf["check"]
+    assert "internet" not in conf["required"]
+    # a checagem aceita lista: qualquer URL respondendo basta
+    assert len(conf["internetCheckUrl"]) >= 2
+
+
+def test_netinstall_nao_e_obrigatorio(tmp_path, orchestrator: Orchestrator, profile: Profile):
+    """required: false — a lista vem de file:// e só é lida; quem instala é
+    o packages. Se o yaml faltar, o install continua (fallback offline)."""
+    root = orchestrator.generate(profile, tmp_path).workdir
+    conf = yaml.safe_load(_calamares(root, "modules/netinstall.conf").read_text())
+
+    assert conf["required"] is False
+    assert conf["groupsUrl"].startswith("file://")
+
+
+def test_arch_sync_db_tolerante_a_falta_de_rede(tmp_path, orchestrator: Orchestrator):
+    """O -Sy do shellprocess leva o prefixo `-` (mecanismo stock: ignora o
+    código de retorno, como o - do make). Sem rede o sync falha e o
+    install segue para o fallback; com rede roda normal."""
+    arch = Profile(
+        name="PoC Arch", base="arch", variant="rolling",
+        desktop="kde", apps=["firefox"],
+    )
+    root = orchestrator.generate(arch, tmp_path).workdir
+    conf = yaml.safe_load(
+        (root / "profile" / "airootfs" / "etc" / "calamares" / "modules"
+         / "shellprocess.conf").read_text()
+    )
+
+    assert "-pacman -Sy --noconfirm" in conf["script"]
+    # os outros comandos do boot (keyring, /boot) continuam obrigatórios
+    assert "pacman-key --init" in conf["script"]

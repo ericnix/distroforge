@@ -75,8 +75,14 @@ EXEC_SEQUENCE = [
 #    o welcome grava uma única vez ao carregar a página. Com a flag false o
 #    `pacman -Sy` é simplesmente pulado e o `pacman -S` falha com "target
 #    found" (erro que o backend pacman engole). Rodamos o -Sy aqui, fora da
-#    dependência do hasInternet: sem rede o install aborta com erro visível
-#    em vez de mostrar "Done" sem instalar nada.
+#    dependência do hasInternet.
+#
+#    O prefixo `-` (mecanismo stock do shellprocess, "como o - do make")
+#    ignora a falha de retorno: sem rede o -Sy falha e o install SEGUE —
+#    é o fallback offline (fase 4), em que o skip_if_no_internet do
+#    packages pula a instalação e o alvo fica com o base do squashfs.
+#    Sem o prefixo, um cabo desconectado abortaria o install no meio
+#    (depois do unpackfs, sem bootloader). Com rede, o -Sy roda normal.
 # 2. keyring: o `pacman-key --init` do build roda no CONTAINER, então o
 #    squashfs sai sem /etc/pacman.d/gnupg. Sem ele o `pacman -S` morre em
 #    "required key missing from keyring" (o -Sy passa, porque os DBs são
@@ -99,7 +105,7 @@ SHELLPROCESS_BOOT = {
         "mkdir -p /boot && cp -f /usr/lib/modules/*/vmlinuz /boot/vmlinuz-linux",
         "pacman-key --init",
         "pacman-key --populate archlinux",
-        "pacman -Sy --noconfirm",
+        "-pacman -Sy --noconfirm",
     ],
 }
 
@@ -124,7 +130,13 @@ REMOVE_OPERATION = {"apt": "remove", "pacman": "try_remove"}
 # false para sempre. É `hasInternet` que libera o `pacman -Sy` do módulo
 # packages, então uma URL fora do ar derrubaria a instalação inteira com
 # "target not found" (o alvo sai do squashfs sem /var/lib/pacman/sync).
-# O Calamares aceita lista e considera a rede OK se qualquer uma responder.
+# O Calamares aceita lista (lê com `Calamares::getStringList`, que converte
+# string em lista de um item — vale tanto no 3.3.5 do Debian/Ubuntu quanto
+# no 3.4 do AUR) e considera a rede OK se qualquer uma responder.
+#
+# `internet` em `check:` é a chave inteira disto: sem ele o checker não roda
+# e `hasInternet` nunca é gravada. E ele fica FORA de `required:` de propósito
+# — senão o fallback offline morreria na primeira página.
 WELCOME_CONF = """\
 ---
 showSupportUrl:         true
@@ -308,6 +320,18 @@ class CalamaresInstaller(Installer):
             operation = REMOVE_OPERATION[pkg_manager]
             operations = [{operation: removal}] if removal else []
             config: dict[str, Any] = {"backend": pkg_manager, "operations": operations}
+            # Fallback offline (fase 4): o Calamares pula o módulo INTEIRO
+            # (return None = sucesso, com warning no log) quando hasInternet
+            # é false — e a flag vem do welcome, que checa na entrada. Sem
+            # isso o install aborta no meio (depois do unpackfs, sem
+            # bootloader) e o disco fica sem sistema. Com o skip, o install
+            # completa com o base que veio do squashfs: é o "perfil mínimo
+            # se a rede falhar" do offline_fallback.
+            #   minimal → pula sem rede (instala o base do squashfs)
+            #   none    → sem rede o apt/pacman falha com erro visível
+            # O update_db abaixo já é condicionado a hasInternet pelo
+            # próprio módulo, então não briga com o skip.
+            config["skip_if_no_internet"] = profile.offline_fallback == "minimal"
             if pkg_manager == "pacman":
                 # o alvo sai do squashfs sem /var/lib/pacman/sync: sem um -Sy
                 # prévio o `pacman -S` falha com "target not found". No apt as
@@ -321,10 +345,19 @@ class CalamaresInstaller(Installer):
                     self._packagechooser(profile, resolution, catalog),
                 )
             )
+        # O welcome.conf vale para TODAS as bases, não só o Arch. É ele que
+        # põe ``internet`` no ``check:``, e só aí o Calamares roda
+        # ``GeneralRequirements::checkHasInternet()``, que é o único código
+        # que grava ``hasInternet`` no GlobalStorage. Sem a chave, o
+        # ``skip_if_no_internet`` do módulo packages (``not gs.value(...)``)
+        # é sempre verdadeiro e os pacotes são pulados MESMO COM REDE —
+        # exatamente o que a ISO Ubuntu fazia: o welcome.conf stock do
+        # Debian/Ubuntu checa só ``storage, ram, power, root``.
+        #   ``internet`` em ``check:`` mas NÃO em ``required:``: checar
+        #   grava a flag, não exigir deixa o fallback offline atravessar a
+        #   página de boas-vindas sem travar.
+        written.append(self._write(modules / "welcome.conf", WELCOME_CONF))
         if pkg_manager == "pacman":
-            # O AUR traz uma checagem de rede de URL única (não resolvia aqui
-            # e derrubava a instalação); a nossa aceita lista.
-            written.append(self._write(modules / "welcome.conf", WELCOME_CONF))
             # Põe o kernel em /boot do alvo (o squashfs sai sem /boot).
             written.append(
                 self._write_yaml(modules / "shellprocess.conf", SHELLPROCESS_BOOT)
@@ -353,7 +386,14 @@ class CalamaresInstaller(Installer):
         written.append(
             self._write_yaml(
                 modules / "netinstall.conf",
-                {"groupsUrl": "file:///etc/calamares/netinstall.yaml"},
+                {
+                    "groupsUrl": "file:///etc/calamares/netinstall.yaml",
+                    # required: false (default explícito): a lista vem de
+                    # file:// e só é LIDA aqui — quem instala é o packages.
+                    # Se o yaml faltar/corromper, o install continua em vez
+                    # de abortar (fallback offline, fase 4).
+                    "required": False,
+                },
             )
         )
         written.append(self._write_yaml(branding / "branding.desc", self._branding(profile)))

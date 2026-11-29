@@ -699,3 +699,135 @@ sem OCR e sem sendkey.
 a execução por uma fonte independente (log no disco, serial); (2) `debugfs`
 sobre a partição extraída é o jeito rápido de auditar um disco instalado
 sem root e sem montar nada.
+
+## Validação E2E da fase 4 (catálogo, Wi-Fi, fallback offline)
+
+O wizard foi dirigido de ponta a ponta em VM, em dois cenários, com o
+mesmo driver (`df-poc/e2e-phase4.sh` → `wizard-drive.py`):
+
+```bash
+bash e2e-phase4.sh          # com rede
+bash e2e-phase4.sh offline  # -nic none
+```
+
+Ambas passaram pelas **8 páginas** — welcome → location → keyboard →
+partitions → users → desktop → package selection → summary — com os
+mesmos md5 por página nos dois cenários (o caminho é determinístico) e
+`wizard ok=True`, e terminaram em **100% / Done**.
+
+| | online | offline (`-nic none`) |
+|---|---|---|
+| `hasInternet` no GlobalStorage | `true` | `false` |
+| job `packages` | `apt-get install firefox` / `git`, `Setting up kubuntu-desktop` | `Package installation has been skipped: no internet` |
+| `Installation finished` | sim | sim (o install **segue** e chega ao bootloader) |
+| disco final | **4559 MiB** | **2768 MiB** |
+| boot do disco instalado | `minhadistro login:` | `minhadistro login:` |
+| login com o usuário do wizard | `usuario@minhadistro:~$` | `usuario@minhadistro:~$` |
+
+A diferença de ~1,8 GiB entre as colunas é exatamente o perfil do
+fallback: sem rede o alvo fica com o base do squashfs, sem o KDE nem os
+apps do catálogo — e mesmo assim **boota e loga**.
+
+**Dois bugs que só apareceram em E2E** (nenhum dos dois era coberto pelos
+testes de geração):
+
+1. **No Ubuntu/Debian os pacotes nunca eram instalados, nem com rede.**
+   O `welcome.conf` só era escrito quando `pkg_manager == "pacman"`,
+   então valia o stock do pacote, cujo `check:` não tem `internet` —
+   sem ele `GeneralRequirements::checkHasInternet()` não roda e
+   `hasInternet` nunca entra no GlobalStorage. E como o
+   `skip_if_no_internet` é `not gs.value("hasInternet")`, a chave ausente
+   faz o módulo pular **sempre**: o install anterior terminava em
+   "Done" com `Package installation has been skipped: no internet` e um
+   disco de 2,7 GiB sem desktop. A correção escreve o `welcome.conf` em
+   todas as bases (`test_welcome_conf_grava_hasinternet_em_todas_as_bases`).
+2. **O modo "offline" do script de VM não era offline.** Sem nenhuma
+   opção de rede o QEMU cria uma NIC `e1000` + user-net **por padrão**
+   (legado: nenhuma opção = rede padrão) — a "VM offline" saía com
+   `10.0.2.15`, baixava do `archive.ubuntu.com` e o teste de fallback
+   instalava igual ao online. A prova real é `info network` no monitor
+   (`hub0port0: e1000 / hub0port1: type=user`), não o cmdline: lá não
+   havia `-netdev` nenhum. Corrigido com `-nic none`, e o driver agora
+   **aborta** se o cmdline não tiver `-nic none` no modo offline.
+
+Reproduzir: ISO em `df-poc/ubu-out/`, `bash df-poc/e2e-phase4.sh
+[online|offline]`, e o log do Calamares fica em
+`/home/user/.cache/calamares/session.log` **do guest** (o `distroforge-session`
+usa `sudo -E`, então o `$HOME` preservado é o do `user`, não do root).
+
+## Dirigir o wizard: o mapa completo do input (fase 4)
+
+Para automatizar o Calamares em VM (necessário ao teste do fallback
+offline e à validação E2E do install) o input passou por um diagnóstico
+longo. **O que resolveu de vez foi o `xdotool` (XTEST)**, que a fase 4
+passou a embutir no live (`xdotool` em `LIVE_PACKAGES`/`LIVE_SETUP` nos
+dois builders) — antes ele não existia lá e o mapa abaixo refletia isso.
+
+| Caminho | Chega ao Xorg? | Chega ao Calamares? |
+|---|---|---|
+| `sendkey` (HMP/QEMU) — teclado | sim (xinput test) | só com foco na janela |
+| `mouse_move`/`mouse_button` (HMP) | **não** | — |
+| RFB (`vncdo move/click`) | não (vmmouse) | — |
+| `xdotool` (XTEST) | sim | **sim** ← usado agora |
+| `XSendEvent` (libX11) | sim | sim (`xsend.py`, fallback offline) |
+
+Causas achadas ao longo do caminho, da mais grave para a mais sutil:
+
+1. **O driver clicava no botão errado.** O footer tem três botões —
+   Back, Next, Cancel — e quem avançava era o do **meio**, não o da
+   direita. O mapa exato (OCR, x em 1280x800, footer em y674-690):
+
+   | botão | faixa X | coordenada de clique |
+   |---|---|---|
+   | Back | x883-960 | `921 682` |
+   | **Next** | **x969-1046** | **`1007 682`** |
+   | Cancel | x1067-1144 | `1105 682` |
+
+   Clicando em `1105 682` o wizard abria o diálogo *"Cancel Installation?"*
+   e o teste concluía "não avançou" — todas as capturas em sequência
+   saíam pixel-idênticas porque era sempre a mesma página. Um `Escape`
+   de guarda no driver + a coordenada certa resolveram a navegação.
+2. **A página de partições tem os radios no topo, e sem eles o Next
+   fica desabilitado.** O `ChoicePage` loga
+   `No partitioning choice has been made yet` e o footer mostra
+   `Back x Cancel` (o `x` é o rótulo apagado do Next). Os radios em
+   si ficam logo abaixo do combo de dispositivo — em y150-181 (Erase
+   disk) e y202-234 (Manual partitioning); o miolo da página é fundo
+   puro, então cliques a partir de y240 caem no vazio e não mudam
+   md5 nenhum. Com o clique certo o log vira
+   `InstallChoice Config::Erase "erase"` e o Next habilita.
+3. **O Calamares precisa rodar como root** para a página de boas-vindas
+   passar: sem root os requirements falham (`is not running with
+   administrator rights`, `no partitions to install on`) e o wizard
+   nem sai do welcome. O ISO usa `sudo -E calamares -d`
+   (`/usr/local/bin/distroforge-session`); reiniciando na mão é
+   `xhost`/`XAUTHORITY` do display + `sudo`.
+4. **O mouse físico do QEMU está morto**: o `info mice` mostra o device
+   ativo como `vmmouse (absolute)` com o libinput logando "Step value 0";
+   nenhum evento de ponteiro chega ao Xorg (confirmado com `xinput test`
+   no device do mouse: 0 bytes). Por isso cliques (HMP e RFB) nunca
+   faziam nada — e não era a coordenada.
+5. **O foco do Xorg é PointerRoot** (janela sob o ponteiro) e o ponteiro
+   fica em (0,0) — fora da janela do wizard (que começa em x=128). Sem
+   foco, nem o teclado que chega ao Xorg chega ao Calamares.
+6. **O Qt ignora `ButtonPress` sintético sem um `MotionNotify` prévio
+   (hover)** — o motivo de o `xsend.py` (fallback offline) carregar os
+   dois comandos (`hover` e `click`) e de o driver fazer `mousemove`
+   antes de cada `click`.
+
+Ferramentas que se mostraram decisivas (e estão em `df-poc/`):
+**OCR no guest** — o host não tem tesseract nem sudo, o guest tem rede;
+`sudo -n apt-get install -y tesseract-ocr` uma vez e o `/tmp/upocr.py`
+(upload base64 por serial + `tesseract`, md5 conferido nas duas pontas)
+lê qualquer página. O `read` de imagem do harness passou a servir o
+arquivo certo quando o caminho é novo, o que dispensou o OCR para tela
+inteira — mas o TSV (`/tmp/tsv.py`, `left/top/width/height`) continua
+sendo o jeito de achar a coordenada exata de um item.
+
+**Lições**: (1) medir com `xinput test` antes de culpar o wizard — o
+problema estava abaixo do Xorg; (2) `screendump` e VNC concordam (o
+cursor é hardware e não aparece no dump, mas os eventos existem); (3)
+conferir o **rótulo** de cada botão por OCR antes de codificar uma
+coordenada — a hipótese errada custou horas; (4) o screensaver do X
+apaga a tela a cada ~10 min (sem `xset` no live), então o driver
+mantém um `wake()` com `mousemove` entre as páginas.
