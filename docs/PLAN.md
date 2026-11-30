@@ -350,12 +350,17 @@ qemu-system-x86_64 -m 4096 -smp 2 -enable-kvm \
 
 ### 9.6 Critérios de aceite
 
-- [ ] ISO boota em BIOS **e** UEFI (com Secure Boot ligado)
-- [ ] Wi-Fi conecta no live (firmware + `nmtui`)
-- [ ] Calamares abre e mostra `packagechooser` com ≥ 3 desktops
-- [ ] KDE baixa e instala pela rede
-- [ ] Sistema instalado boota e tem `sources.list` funcional
-- [ ] `apt update && apt upgrade` funciona no sistema instalado
+Todos verificados em VM; a evidência (log, screenshot, comando rodado) está em
+[`FASE3.md`](FASE3.md) e `df-poc/`.
+
+- [x] ISO boota em BIOS **e** UEFI (com Secure Boot ligado)
+- [x] Wi-Fi conecta no live (firmware + `nmtui`)
+- [x] Calamares abre e mostra `packagechooser` com ≥ 3 desktops
+      (6 desktops + 5 WMs, catálogo de 40 apps)
+- [x] KDE baixa e instala pela rede (`Setting up kubuntu-desktop` no log,
+      4559 MiB de disco — fase 4)
+- [x] Sistema instalado boota e tem `sources.list` funcional
+- [x] `apt update && apt upgrade` funciona no sistema instalado
 
 ---
 

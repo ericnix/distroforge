@@ -40,6 +40,56 @@ def test_resolucao_arch_usa_pacotes_do_arch(catalog: Catalog):
     assert "task-kde-desktop" not in resolution.packages
 
 
+def test_toda_base_estavel_tem_adapter_implementado(catalog: Catalog):
+    """Tripwire: `status: stable` precisa de builder e instalador registrados.
+
+    Sem isto uma base pode virar "estável" no catálogo (ou um adapter pode
+    sumir do registro) e o erro só aparece quando alguém tenta buildar. A
+    fase 5 troca openSUSE de `soon` para `stable` — este teste é o que
+    garante que os adapters entraram junto.
+    """
+    from distroforge.builders import BUILDERS
+    from distroforge.installers import INSTALLERS
+
+    estaveis = [b for b in catalog.bases if b.is_stable]
+    assert estaveis, "nenhuma base estável — o catálogo quebrou"
+
+    for base in estaveis:
+        assert base.builder.lower() in BUILDERS, (
+            f"{base.label} é estável mas o builder '{base.builder}' não está "
+            f"registrado (tem: {', '.join(sorted(BUILDERS))})"
+        )
+        assert base.installer.lower() in INSTALLERS, (
+            f"{base.label} é estável mas o instalador '{base.installer}' não "
+            f"está registrado (tem: {', '.join(sorted(INSTALLERS))})"
+        )
+
+
+def test_resolucao_opensuse_pronta_para_a_fase_5(catalog: Catalog):
+    """Pré-requisito da fase 5: a camada de catálogo do openSUSE já resolve.
+
+    O que falta na fase 5 são os adapters (`kiwi` + `agama`) — a resolução
+    de pacotes, tamanhos e o mapa de nomes por base já funcionam, então
+    qualquer regressão aqui é barata de pegar num teste e cara num build.
+    """
+    profile = Profile(
+        base="opensuse", variant="tumbleweed", desktop="kde",
+        apps=["firefox", "git"],
+    )
+    resolution = catalog.resolve(profile)
+    base = resolution.base
+
+    assert base.pkg_manager == "zypper"
+    assert base.builder == "kiwi"
+    assert base.installer.lower() == "agama"
+    # nomes do openSUSE, não os do Debian (pattern) nem os do Arch
+    assert "patterns-kde-kde" in resolution.packages
+    assert "MozillaFirefox" in resolution.packages
+    assert "task-kde-desktop" not in resolution.packages
+    assert resolution.download_mb > 0
+    assert resolution.disk_mb > resolution.download_mb
+
+
 def test_app_desconhecido(catalog: Catalog):
     profile = Profile(base="debian", desktop="kde", apps=["naoexiste"])
     with pytest.raises(CatalogError, match="apps desconhecidos: naoexiste"):
