@@ -54,7 +54,7 @@ bases:
     label: openSUSE
     release: "Tumbleweed"
     codename: tumbleweed
-    status: soon
+    status: stable
     iso_size: 800
     pkg_manager: zypper
     builder: kiwi

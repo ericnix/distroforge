@@ -372,11 +372,14 @@ Todos verificados em VM; a evidência (log, screenshot, comando rodado) está em
 | **1** | `core/` (perfil, catálogo, orquestrador) + CLI `distroforge build profile.yaml` | 1 semana |
 | **2** | GUI PySide6: wizard, log ao vivo, botão "testar no QEMU" | 1–2 semanas |
 | **3** | Builder `archiso` + adapter Arch (Ubuntu entra de graça no `livebuild`) | 1–2 semanas |
-| **4** | Catálogo rico (6 desktops, 4 WMs, ~40 apps), Wi-Fi, fallback offline | 1–2 semanas |
-| **5** | **openSUSE**: builder `kiwi` + adapter Agama (JSON) | 2–3 semanas |
+| **4** | Catálogo rico (6 desktops, 5 WMs, ~40 apps), Wi-Fi, fallback offline | ✅ |
+| **5** | **openSUSE**: builder `kiwi` + adapter Agama (JSON) | ✅ ([`FASE5.md`](FASE5.md)) |
 | **6** | **Fedora**: builder `lorax` + kickstart interativo → depois addon | 3–4 semanas |
 
-**MVP (fases 0–4): ~5–6 semanas** → Debian, Ubuntu e Arch com netinstall real.
+**MVP (fases 0–4): concluído** → Debian, Ubuntu e Arch com netinstall real.
+A fase 5 fechou com a 4ª base (openSUSE) validada de ponta a ponta — o
+detalhe da arquitetura (remaster da ISO do Agama em vez de build KIWI) está
+em [`FASE5.md`](FASE5.md).
 
 ---
 

@@ -5,21 +5,22 @@ programas, e gere uma ISO **netinstall** com instalador. O sistema instalado atu
 dos repositórios da própria base — é remaster com instalador, não uma distro
 independente.
 
-> **Status:** o site está publicado em **https://distroforge-site.pages.dev**. Fases 0–4
-> concluídas: **Debian, Ubuntu e Arch** geram ISO, instalam pelo Calamares baixando os
+> **Status:** o site está publicado em **https://distroforge-site.pages.dev**. Fases 0–5
+> concluídas: **Debian, Ubuntu, Arch e openSUSE** geram ISO, instalam baixando os
 > pacotes da base e o sistema instalado boota no KDE Plasma (validado de ponta a ponta
-> em VM — ver [`docs/FASE3.md`](docs/FASE3.md)), com **BIOS+UEFI+Secure Boot**, **Wi-Fi
-> no live**, **apt update/upgrade**, **catálogo de 40 apps** e **fallback offline**
-> (fase 4). Fedora e openSUSE são as fases 5 e 6.
+> em VM — ver [`docs/FASE3.md`](docs/FASE3.md) e [`docs/FASE5.md`](docs/FASE5.md)), com
+> **BIOS+UEFI+Secure Boot**, **Wi-Fi no live**, **apt/zypper update+upgrade**,
+> **catálogo de 40 apps** e **fallback offline**. Sobra **Fedora** (fase 6).
 > Veja [`docs/PLAN.md`](docs/PLAN.md).
 
 ## O que tem aqui
 
 - `site/` — página interativa (Astro + Svelte 5 + Tailwind 4), publicada no Cloudflare Pages.
 - `src/distroforge/` — núcleo do construtor: perfil neutro, catálogo, adapters e CLI.
-- `tests/` — testes do núcleo (68 casos: geração de árvore, sequências do Calamares,
-  catálogo, configs por base). **Não** rodam um install real — a validação de boot está em
-  `docs/FASE3.md` e os scripts de VM em `df-poc/`.
+- `tests/` — testes do núcleo (86 casos: geração de árvore, sequências do Calamares,
+  adapters do Agama/kiwi, catálogo, configs por base). **Não** rodam um install real —
+  a validação de boot está em `docs/FASE3.md` e `docs/FASE5.md`, e os scripts de VM em
+  `df-poc/`.
 - `catalog/` — fonte única de verdade: bases, desktops, window managers e apps, com o
   nome do pacote em cada distro.
 - `site/scripts/export_catalog.mjs` — converte o catálogo YAML em JSON para o site
@@ -73,8 +74,8 @@ na página roda na CLI sem conversão.
 | Debian | `live-build` | Calamares | **validado** (fase 0/1) |
 | Ubuntu | `live-build` (`--mode ubuntu`) | Calamares | **validado** (fase 1) |
 | Arch | `archiso` | Calamares (AUR) | **validado** (fase 3) |
+| openSUSE | `kiwi` (remaster) | Agama (JSON) | **validado** (fase 5) |
 | Fedora | `lorax` | Anaconda/kickstart | fase 6 |
-| openSUSE | `kiwi` | Agama (JSON) | fase 5 |
 
 O Arch exigiu um adapter próprio: o `calamares` do AUR **não é o do Debian**
 (falta `packagechooser`, os módulos de initramfs se chamam `initcpio`/`initcpiocfg`),
@@ -105,8 +106,12 @@ python3 scripts/qemu-install-test.py out/minha-distro-1.0-amd64.iso
 
 O script dirige o Calamares por VNC e salva cada tela em `vm/shots/`.
 
-Fedora e openSUSE ainda param com mensagem clara: os adapters Anaconda e Agama
-entram nas fases 5 e 6.
+Para openSUSE o caminho é outro (a live do Agama não entrega eventos ao
+ponteiro do QEMU): `bash df-poc/suse-e2e.sh <iso>` sobe a VM e o E2E dirige
+o instalador pela **serial**, pela CLI `agama` — ver
+[`docs/FASE5.md`](docs/FASE5.md).
+
+Fedora ainda para com mensagem clara: o adapter Anaconda entra na fase 6.
 
 ## Rodar localmente
 

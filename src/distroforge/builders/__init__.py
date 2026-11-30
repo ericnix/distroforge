@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from .archiso import ArchisoBuilder
 from .base import Builder, BuildError, BuildResult
+from .kiwi import KiwiBuilder
 from .livebuild import LiveBuildBuilder
 
+# A chave é o `builder` do bases.yaml em minúsculas.
 BUILDERS: dict[str, type[Builder]] = {
-    "live-build": LiveBuildBuilder,
     "archiso": ArchisoBuilder,
+    "kiwi": KiwiBuilder,
+    "live-build": LiveBuildBuilder,
 }
 
 __all__ = [
@@ -17,5 +20,6 @@ __all__ = [
     "BuildError",
     "BuildResult",
     "Builder",
+    "KiwiBuilder",
     "LiveBuildBuilder",
 ]
