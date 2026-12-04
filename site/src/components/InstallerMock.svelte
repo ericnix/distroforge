@@ -85,7 +85,7 @@
                 aria-current={i === index ? 'step' : undefined}
                 class="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] transition-colors {i ===
                 index
-                  ? 'bg-brand-500/10 font-medium text-white'
+                  ? 'bg-brand-500/10 font-medium text-fg'
                   : i < index
                     ? 'text-fog-500 hover:bg-ink-800'
                     : 'text-fog-500 hover:bg-ink-800'}"
@@ -117,7 +117,7 @@
       <div class="flex min-w-0 flex-1 flex-col">
         <div class="flex-1 p-5 sm:p-7">
           {#if screen.key === 'welcome'}
-            <h3 class="text-lg font-bold text-white">Bem-vindo ao MinhaDistro 1.0</h3>
+            <h3 class="text-lg font-bold text-fg">Bem-vindo ao MinhaDistro 1.0</h3>
             <p class="mt-2 max-w-md text-sm leading-relaxed text-fog-400">
               Este assistente vai instalar o sistema no seu computador. Você escolhe o disco, o
               usuário, o ambiente gráfico e os programas — o resto é baixado do repositório oficial
@@ -133,7 +133,7 @@
             </div>
             <p class="mt-6 text-xs text-fog-500">A instalação leva de 8 a 20 minutos com internet estável.</p>
           {:else if screen.key === 'locale'}
-            <h3 class="text-lg font-bold text-white">Idioma e teclado</h3>
+            <h3 class="text-lg font-bold text-fg">Idioma e teclado</h3>
             <div class="mt-5 max-w-sm space-y-3">
               {#each [['Idioma', 'Português (Brasil)'], ['Teclado', 'ABNT2'], ['Fuso horário', 'America/Sao_Paulo']] as [k, v]}
                 <label class="block">
@@ -149,7 +149,7 @@
               {/each}
             </div>
           {:else if screen.key === 'disk'}
-            <h3 class="text-lg font-bold text-white">Particionamento</h3>
+            <h3 class="text-lg font-bold text-fg">Particionamento</h3>
             <p class="mt-1 text-xs text-fog-500">Escolha onde instalar. O disco inteiro será apagado.</p>
 
             <div class="mt-5 rounded-lg border border-ink-600 bg-ink-900 p-3.5">
@@ -159,7 +159,7 @@
               </div>
               <div class="mt-2.5 flex h-7 overflow-hidden rounded-md border border-ink-700" aria-hidden="true">
                 <span class="grid w-[14%] place-items-center bg-ink-600 text-[9px] text-fog-300">EFI</span>
-                <span class="grid w-[12%] place-items-center bg-brand-600/70 text-[9px] text-white">swap</span>
+                <span class="grid w-[12%] place-items-center bg-brand-600/70 text-[9px] text-fg">swap</span>
                 <span class="grid flex-1 place-items-center bg-brand-500/40 text-[9px] text-brand-100">
                   raiz (ext4)
                 </span>
@@ -179,7 +179,7 @@
               </div>
             </div>
           {:else if screen.key === 'user'}
-            <h3 class="text-lg font-bold text-white">Sua conta</h3>
+            <h3 class="text-lg font-bold text-fg">Sua conta</h3>
             <div class="mt-5 flex max-w-sm flex-col gap-3">
               <div class="flex items-center gap-3">
                 <span class="grid size-11 place-items-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-sm font-bold text-ink-950">U</span>
@@ -202,7 +202,7 @@
               </label>
             </div>
           {:else if screen.key === 'desktop'}
-            <h3 class="text-lg font-bold text-white">Ambiente gráfico</h3>
+            <h3 class="text-lg font-bold text-fg">Ambiente gráfico</h3>
             <p class="mt-1 text-xs text-fog-500">Você pode instalar outro depois pelos repositórios.</p>
             <div class="mt-4 grid gap-2 sm:grid-cols-2">
               {#each desktopOptions as option}
@@ -225,7 +225,7 @@
               {/each}
             </div>
           {:else if screen.key === 'apps'}
-            <h3 class="text-lg font-bold text-white">Programas</h3>
+            <h3 class="text-lg font-bold text-fg">Programas</h3>
             <p class="mt-1 text-xs text-fog-500">Baixados do repositório oficial durante a instalação.</p>
             <div class="mt-4 max-w-md space-y-1">
               {#each appOptions as app}
@@ -257,7 +257,7 @@
               {checkedApps.length} selecionados · cerca de 830 MB de download
             </p>
           {:else if screen.key === 'progress'}
-            <h3 class="text-lg font-bold text-white">Instalando…</h3>
+            <h3 class="text-lg font-bold text-fg">Instalando…</h3>
             <div class="mt-5 max-w-md">
               <div class="flex items-baseline justify-between text-xs">
                 <span class="text-fog-400">Baixando pacotes</span>
@@ -282,7 +282,7 @@
                   <path d="M20 6L9 17l-5-5" />
                 </svg>
               </span>
-              <h3 class="mt-4 text-lg font-bold text-white">Instalação concluída</h3>
+              <h3 class="mt-4 text-lg font-bold text-fg">Instalação concluída</h3>
               <p class="mt-2 text-sm leading-relaxed text-fog-400">
                 Remova a mídia de instalação e reinicie. O sistema vai atualizar direto dos
                 repositórios oficiais da base escolhida.

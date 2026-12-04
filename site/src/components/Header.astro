@@ -1,5 +1,6 @@
 ---
 import { SITE } from '../config';
+import ThemeToggle from './ThemeToggle.astro';
 
 const links = [
   { href: '#montar', label: 'Montar' },
@@ -20,7 +21,7 @@ const links = [
           <path d="M13 17h7" />
         </svg>
       </span>
-      <span class="text-[15px] font-bold tracking-tight text-white">{SITE.name}</span>
+      <span class="text-[15px] font-bold tracking-tight text-fg">{SITE.name}</span>
       <span class="chip hidden sm:inline-flex">alpha</span>
     </a>
 
@@ -37,6 +38,7 @@ const links = [
 
     <div class="flex items-center gap-2">
       <a href="#montar" class="btn-primary !px-3 !py-2 text-[13px] md:hidden">Montar</a>
+      <ThemeToggle />
       <a
         href={SITE.repo}
         class="btn-ghost !px-3 !py-2 text-[13px]"

@@ -37,7 +37,7 @@ const phases = [
     title: 'Catálogo rico',
     text: '6 desktops, 5 WMs, ~40 apps, passo de Wi-Fi no live e fallback offline mínimo.',
     effort: '1–2 semanas',
-    status: 'planejado',
+    status: 'concluído',
     mvp: true,
   },
   {
@@ -45,7 +45,7 @@ const phases = [
     title: 'openSUSE',
     text: 'Builder kiwi e adapter Agama: o perfil vira JSON, sem tocar no instalador.',
     effort: '2–3 semanas',
-    status: 'planejado',
+    status: 'concluído',
     mvp: false,
   },
   {
@@ -72,8 +72,8 @@ const statusStyle: Record<string, string> = {
       <p class="eyebrow">Roadmap</p>
       <h2 class="h2 mt-2">Do PoC à ISO em ~6 semanas.</h2>
       <p class="muted mt-2 text-sm leading-relaxed">
-        O MVP cobre Debian, Ubuntu e Arch com netinstall real. Fedora e openSUSE vêm depois, com
-        instaladores próprios.
+        Quatro bases com netinstall real: Debian, Ubuntu, Arch e openSUSE. Sobra o Fedora, que
+        entra com o próprio instalador.
       </p>
     </div>
     <span class="chip">estimativas de esforço</span>
@@ -95,7 +95,7 @@ const statusStyle: Record<string, string> = {
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-mono text-[11px] text-fog-500">fase {phase.n}</span>
-              <h3 class="font-semibold text-white">{phase.title}</h3>
+              <h3 class="font-semibold text-fg">{phase.title}</h3>
               {phase.mvp && <span class="chip !py-0.5 !text-[10px]">MVP</span>}
             </div>
             <p class="mt-1 max-w-xl text-xs leading-relaxed text-fog-400">{phase.text}</p>

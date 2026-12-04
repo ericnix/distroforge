@@ -215,7 +215,7 @@
           aria-label={`Passo ${s.n}: ${s.label}`}
           class="flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 {step ===
           s.n
-            ? 'bg-brand-500/10 text-white'
+            ? 'bg-brand-500/10 text-fg'
             : 'text-fog-400 hover:bg-ink-800 hover:text-fog-200'}"
         >
           <span
@@ -253,7 +253,7 @@
               bind:value={name}
               maxlength="32"
               spellcheck="false"
-              class="mt-2 w-full rounded-lg border border-ink-600 bg-ink-950 px-3 py-2.5 text-sm text-white placeholder:text-fog-500 focus:border-brand-500 focus:outline-none"
+              class="mt-2 w-full rounded-lg border border-ink-600 bg-ink-950 px-3 py-2.5 text-sm text-fg placeholder:text-fog-500 focus:border-brand-500 focus:outline-none"
               placeholder="MinhaDistro"
             />
             <p class="mt-1.5 font-mono text-[11px] text-fog-500">
@@ -285,7 +285,7 @@
                   <span class="flex items-start justify-between gap-3">
                     <span class="flex items-center gap-2.5">
                       <span class="size-2.5 rounded-full" style={`background:${b.accent}`}></span>
-                      <span class="font-semibold text-white">{b.label}</span>
+                      <span class="font-semibold text-fg">{b.label}</span>
                     </span>
                     {#if b.status !== 'stable'}
                       <span class="chip !py-0.5 text-[10px]">em breve</span>
@@ -325,7 +325,7 @@
                       {monogram(d.label)}
                     </span>
                     <span class="min-w-0">
-                      <span class="block truncate font-semibold text-white">{d.label}</span>
+                      <span class="block truncate font-semibold text-fg">{d.label}</span>
                       <span class="block font-mono text-[11px] text-fog-500">
                         {fmt(d.size?.[base] ?? 0)}
                       </span>
@@ -359,7 +359,7 @@
                       >
                         {monogram(w.label)}
                       </span>
-                      <span class="font-semibold text-white">{w.label}</span>
+                      <span class="font-semibold text-fg">{w.label}</span>
                     </span>
                     <span class="font-mono text-[11px] text-fog-500">{fmt(w.size?.[base] ?? 0)}</span>
                   </span>
@@ -380,7 +380,7 @@
         {:else if step === 3}
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm text-fog-400">
-              <span class="font-semibold text-white">{selected.size}</span> selecionados ·
+              <span class="font-semibold text-fg">{selected.size}</span> selecionados ·
               <span class="font-mono text-brand-300">{fmt(appsMb)}</span> de download
             </p>
             <div class="flex gap-2">
@@ -437,19 +437,19 @@
           <div class="grid gap-3 sm:grid-cols-3">
             <div class="rounded-xl border border-ink-700 bg-ink-850 p-4">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-fog-500">ISO</p>
-              <p class="mt-1 font-mono text-xl font-semibold text-white">{fmt(isoMb)}</p>
+              <p class="mt-1 font-mono text-xl font-semibold text-fg">{fmt(isoMb)}</p>
               <p class="mt-1 text-[11px] text-fog-500">live + instalador</p>
             </div>
             <div class="rounded-xl border border-brand-500/30 bg-brand-500/5 p-4">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-brand-300">
                 Download
               </p>
-              <p class="mt-1 font-mono text-xl font-semibold text-white">{fmt(downloadMb)}</p>
+              <p class="mt-1 font-mono text-xl font-semibold text-fg">{fmt(downloadMb)}</p>
               <p class="mt-1 text-[11px] text-fog-500">durante a instalação</p>
             </div>
             <div class="rounded-xl border border-ink-700 bg-ink-850 p-4">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-fog-500">No disco</p>
-              <p class="mt-1 font-mono text-xl font-semibold text-white">{fmt(diskMb)}</p>
+              <p class="mt-1 font-mono text-xl font-semibold text-fg">{fmt(diskMb)}</p>
               <p class="mt-1 text-[11px] text-fog-500">instalado, aprox.</p>
             </div>
           </div>
@@ -500,7 +500,7 @@
           ></span>
         </div>
 
-        <p class="mt-3 truncate text-sm font-semibold text-white">{name.trim() || 'MinhaDistro'}</p>
+        <p class="mt-3 truncate text-sm font-semibold text-fg">{name.trim() || 'MinhaDistro'}</p>
         <p class="text-xs text-fog-500">hostname {slug(name)}</p>
 
         <div class="mt-5 h-2 flex overflow-hidden rounded-full bg-ink-800" aria-hidden="true">

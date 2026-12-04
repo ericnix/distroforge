@@ -1,11 +1,17 @@
 ---
 import { SITE } from '../config';
+import catalog from '../data/catalog.json';
 
 const highlights = [
   'Netinstall: baixa só o desktop e os apps que você escolher',
-  'Calamares configurado, com catálogo e branding próprios',
+  'Calamares no Debian/Ubuntu/Arch e Agama no openSUSE, com catálogo próprio',
   'O sistema instalado atualiza pelos repositórios da base',
 ];
+
+// Derivados do catálogo (fonte única de verdade) para não desatualizarem
+// quando uma base entra ou um app é adicionado — os valores fixos que
+// moravam aqui diziam "3 bases / 28 apps" com 4 bases e 40 apps.
+const stableBases = catalog.bases.filter((base) => base.status === 'stable').length;
 ---
 
 <section id="topo" class="page pt-14 pb-8 sm:pt-20">
@@ -16,10 +22,10 @@ const highlights = [
           <span class="size-1.5 rounded-full bg-mint-400"></span>
           {SITE.license}
         </span>
-        <span class="chip">MVP: Debian · Ubuntu · Arch</span>
+        <span class="chip">Debian · Ubuntu · Arch · openSUSE</span>
       </div>
 
-      <h1 class="mt-5 text-[2.6rem] leading-[1.05] font-extrabold tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
+      <h1 class="mt-5 text-[2.6rem] leading-[1.05] font-extrabold tracking-tight text-fg sm:text-5xl lg:text-[3.5rem]">
         Monte sua<br />
         <span class="bg-gradient-to-r from-brand-300 via-brand-400 to-mint-400 bg-clip-text text-transparent">
           distro Linux
@@ -84,21 +90,21 @@ const highlights = [
 
       <div class="absolute -right-2 -bottom-4 hidden rounded-lg border border-ink-600 bg-ink-900 px-3 py-2 shadow-lg sm:block">
         <p class="text-[9px] font-semibold uppercase tracking-wider text-fog-500">ISO final</p>
-        <p class="font-mono text-sm font-semibold text-white">≈ 800 MB</p>
+        <p class="font-mono text-sm font-semibold text-fg">≈ 800 MB</p>
       </div>
     </div>
   </div>
 
   <dl class="mt-14 grid grid-cols-2 gap-3 border-t border-ink-800 pt-8 sm:grid-cols-4">
     {[
-      ['3', 'bases no MVP'],
-      ['28', 'apps no catálogo'],
+      [String(stableBases), 'bases suportadas'],
+      [String(catalog.apps.length), 'apps no catálogo'],
       ['~800 MB', 'por ISO'],
       ['GPL-3', 'licença'],
     ].map(([value, label]) => (
       <div>
         <dt class="text-[10px] font-semibold uppercase tracking-[0.16em] text-fog-500">{label}</dt>
-        <dd class="mt-1 text-xl font-bold text-white">{value}</dd>
+        <dd class="mt-1 text-xl font-bold text-fg">{value}</dd>
       </div>
     ))}
   </dl>

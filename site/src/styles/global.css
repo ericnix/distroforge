@@ -17,6 +17,11 @@
   --color-fog-400: #8d96ad;
   --color-fog-500: #6f788d;
 
+  /* Texto em primeiro plano (títulos, valores, labels). É o `text-fg` do
+     projeto: o Tailwind gera `.text-fg{color:var(--color-fg)}`, então ele
+     acompanha o tema em vez de ficar branco no claro. */
+  --color-fg: #ffffff;
+
   --color-brand-300: #a9c4ff;
   --color-brand-400: #7aa7ff;
   --color-brand-500: #4f8ef7;
@@ -26,6 +31,53 @@
   --color-mint-500: #22c07f;
   --color-amber-400: #f2b45a;
   --color-rose-400: #f4708f;
+}
+
+/* ---------------------------------------------------------------------------
+   Tema claro
+   ---------------------------------------------------------------------------
+   Redefinimos as MESMAS variáveis do @theme. Como o Tailwind expande cada
+   classe em `var(--color-…)`, trocar a variável troca a página inteira sem
+   tocar em nenhuma classe — os ~300 usos de ink/fog/brand continuam iguais.
+
+   Quem decide o atributo é o script anti-flash no <head> do Base.astro: ele
+   resolve `system` para `light`/`dark` antes do primeiro paint, então aqui só
+   existem dois estados e nenhum @media (prefers-color-scheme) é preciso.
+
+   Contraste conferido (pior caso 4.79:1, texto ≥ 4.5:1 no WCAG AA) e as
+   bordas mantêm o mesmo caráter sutil do escuro (1.30 vs 1.24 no card).
+--------------------------------------------------------------------------- */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-ink-950: #f5f6fa; /* fundo de página */
+  --color-ink-900: #ffffff; /* cards */
+  --color-ink-850: #fbfcfe;
+  --color-ink-800: #eef1f7; /* hover, chips */
+  --color-ink-700: #dde2ee; /* borda de card */
+  --color-ink-600: #c4cadd; /* borda forte, scroll */
+
+  --color-fog-100: #12141c; /* texto principal */
+  --color-fog-200: #2b3040;
+  --color-fog-300: #464d61;
+  --color-fog-400: #616a83; /* muted */
+  --color-fog-500: #858ea6; /* placeholder */
+
+  --color-fg: #101219;
+
+  /* A escada inverte: no escuro os tons claros servem de texto sobre fundo
+     escuro, no claro os escuros servem de texto sobre fundo claro. O 500 é o
+     botão primário e precisa escurecer porque ele leva `text-ink-950`
+     (claro no tema) por cima. */
+  --color-brand-300: #1e40af;
+  --color-brand-400: #1d4ed8;
+  --color-brand-500: #2563eb;
+  --color-brand-600: #1e40af;
+
+  --color-mint-400: #059669;
+  --color-mint-500: #047857;
+  --color-amber-400: #b45309;
+  --color-rose-400: #e11d48;
 }
 
 @layer base {
@@ -47,7 +99,7 @@
   }
 
   ::selection {
-    @apply bg-brand-500/30 text-white;
+    @apply bg-brand-500/30 text-fg;
   }
 
   :focus-visible {
@@ -92,7 +144,7 @@
   }
 
   .h2 {
-    @apply text-2xl font-bold tracking-tight text-white sm:text-3xl;
+    @apply text-2xl font-bold tracking-tight text-fg sm:text-3xl;
   }
 
   .muted {

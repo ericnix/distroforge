@@ -1,0 +1,99 @@
+---
+/**
+ * Seletor de tema: claro · escuro · seguir o sistema.
+ *
+ * A aplicação mora no <head> do Base.astro (para rodar antes do primeiro
+ * paint e não piscar); aqui só escolhemos o modo e sincronizamos o
+ * aria-checked. `window.__setThemeMode` grava em localStorage e reaplica.
+ */
+---
+
+<div
+  id="theme-toggle"
+  role="radiogroup"
+  aria-label="Tema da página"
+  class="flex items-center gap-0.5 rounded-lg border border-ink-600 bg-ink-850 p-0.5"
+>
+  <button
+    type="button"
+    role="radio"
+    data-mode="light"
+    aria-checked="false"
+    aria-label="Tema claro"
+    title="Tema claro"
+    class="grid size-7 place-items-center rounded-md text-fog-400 transition-colors hover:text-fg"
+  >
+    <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.6"
+      stroke-linecap="round" aria-hidden="true">
+      <circle cx="8" cy="8" r="3" />
+      <path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1.1 1.1M11.9 11.9L13 13M13 3l-1.1 1.1M4.1 11.9L3 13" />
+    </svg>
+  </button>
+
+  <button
+    type="button"
+    role="radio"
+    data-mode="dark"
+    aria-checked="false"
+    aria-label="Tema escuro"
+    title="Tema escuro"
+    class="grid size-7 place-items-center rounded-md text-fog-400 transition-colors hover:text-fg"
+  >
+    <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.6"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M13.5 9.7A5.8 5.8 0 0 1 6.3 2.5 5.8 5.8 0 1 0 13.5 9.7Z" />
+    </svg>
+  </button>
+
+  <button
+    type="button"
+    role="radio"
+    data-mode="system"
+    aria-checked="false"
+    aria-label="Seguir o tema do sistema"
+    title="Seguir o tema do sistema"
+    class="grid size-7 place-items-center rounded-md text-fog-400 transition-colors hover:text-fg"
+  >
+    <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.6"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="1.5" y="2.5" width="13" height="8.5" rx="1.4" />
+      <path d="M5.5 13.5h5M8 11.5v2" />
+    </svg>
+  </button>
+</div>
+
+<script>
+  declare global {
+    interface Window {
+      __setThemeMode?: (mode: string) => void;
+      __getThemeMode?: () => string;
+    }
+  }
+
+  const group = document.getElementById('theme-toggle');
+  if (group) {
+    const buttons = Array.from(group.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
+
+    const sync = () => {
+      const current = window.__getThemeMode?.() ?? 'system';
+      for (const button of buttons) {
+        const active = button.dataset.mode === current;
+        button.setAttribute('aria-checked', String(active));
+        button.classList.toggle('bg-ink-700', active);
+        button.classList.toggle('text-fg', active);
+        button.classList.toggle('text-fog-400', !active);
+      }
+    };
+
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        window.__setThemeMode?.(button.dataset.mode ?? 'system');
+        sync();
+      });
+    }
+
+    sync();
+    // O SO pode trocar de esquema enquanto estamos em `system`.
+    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', sync);
+  }
+</script>

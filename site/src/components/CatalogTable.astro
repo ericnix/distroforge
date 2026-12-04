@@ -54,7 +54,7 @@ const groups = catalog.categories.map((category) => ({
         {desktops.map((desktop) => (
           <tr class="border-b border-ink-800 last:border-0 hover:bg-ink-900/50">
             <td class="px-4 py-3">
-              <span class="font-medium text-white">{desktop.label}</span>
+              <span class="font-medium text-fg">{desktop.label}</span>
               <span class="mt-0.5 block text-[11px] text-fog-500">{desktop.summary}</span>
             </td>
             {bases.map((base) => (
@@ -78,7 +78,7 @@ const groups = catalog.categories.map((category) => ({
     {wms.map((wm) => (
       <div class="rounded-lg border border-ink-700 bg-ink-900/60 p-3.5">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-sm font-medium text-white">{wm.label}</span>
+          <span class="text-sm font-medium text-fg">{wm.label}</span>
           <span class="font-mono text-[10px] text-fog-500">{fmtMb(wm.size?.arch)}</span>
         </div>
         <p class="mt-1 text-[11px] leading-relaxed text-fog-400">{wm.summary}</p>

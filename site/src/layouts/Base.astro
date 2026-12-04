@@ -32,6 +32,52 @@ const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#06070b" />
 
+    <!--
+      Tema: `distroforge-theme` guarda a escolha (light | dark | system) e
+      `data-theme` guarda o resultado já resolvido — o script roda ANTES do
+      primeiro paint, então não há flash do escuro para o claro (nem o
+      contrário). `system` é resolvido aqui mesmo, para o CSS não precisar de
+      @media (prefers-color-scheme): dois estados no atributo e nada mais.
+      A função fica global porque o ThemeToggle.astro a chama de volta.
+    -->
+    <script is:inline>
+      (function () {
+        var KEY = 'distroforge-theme';
+        var mq = window.matchMedia('(prefers-color-scheme: light)');
+
+        function readMode() {
+          try {
+            var saved = localStorage.getItem(KEY);
+            if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+          } catch (e) {}
+          return 'system';
+        }
+
+        function apply() {
+          var mode = readMode();
+          var resolved = mode === 'system' ? (mq.matches ? 'light' : 'dark') : mode;
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.dataset.themeMode = mode;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', resolved === 'light' ? '#f5f6fa' : '#06070b');
+        }
+
+        window.__setThemeMode = function (mode) {
+          try {
+            localStorage.setItem(KEY, mode);
+          } catch (e) {}
+          apply();
+        };
+        window.__getThemeMode = readMode;
+
+        apply();
+        // Em `system`, acompanha o SO se ele trocar de esquema.
+        mq.addEventListener('change', function () {
+          if (readMode() === 'system') apply();
+        });
+      })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
