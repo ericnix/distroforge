@@ -48,6 +48,20 @@ const stableBases = catalog.bases.filter((base) => base.status === 'stable').len
           </svg>
         </a>
         <a href="#instalador" class="btn-ghost">Ver o instalador</a>
+        <a
+          href={SITE.appImage}
+          class="btn-ghost"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Assistente de 5 passos que constrói a ISO em container — não precisa de Python nem de clonar o repositório"
+        >
+          <svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2v8M4.5 7L8 10.5 11.5 7M2.5 13.5h11" />
+          </svg>
+          Baixar GUI
+          <span class="font-normal text-fog-500">AppImage · {SITE.appImageSize}</span>
+        </a>
       </div>
 
       <ul class="mt-8 space-y-2.5">

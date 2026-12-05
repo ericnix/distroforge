@@ -1,0 +1,52 @@
+name: appimage
+
+# Publica o AppImage do GUI numa release sempre que surge uma tag v*.
+#
+# O fluxo é: subir a versão em pyproject.toml → tag v<versão> → push → o
+# workflow builda e anexe o arquivo à release. Sem isso o AppImage fica
+# congelado no que foi publicado à mão e o botão do site passa a apontar
+# para um binário desatualizado.
+#
+# Roda nativo (sem container): o runner tem sudo, então instala squashfs-tools
+# direto — o fallback em container do scripts/build-appimage.sh é para hosts
+# sem sudo, como o de desenvolvimento.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # anexar o artefato à release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Ferramentas de empacotamento
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools
+
+      - name: Dependências
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[gui]" pyinstaller
+
+      - name: AppImage
+        run: bash scripts/build-appimage.sh
+
+      - name: Verificar
+        run: |
+          ls -lh dist/*.AppImage
+          test -s dist/*.AppImage
+
+      - name: Anexar à release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${GITHUB_REF_NAME}" dist/*.AppImage --clobber

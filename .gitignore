@@ -18,6 +18,11 @@ work/
 *.iso
 *.sha256
 
+# PyInstaller (gera dist/, build/ e um .spec na raiz a cada build do AppImage)
+/dist/
+/build/
+*.spec
+
 # Editores e SO
 .vscode/
 .idea/

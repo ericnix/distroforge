@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=DistroForge
+GenericName=Linux distribution builder
+Comment=Monte sua própria distro Linux a partir de Debian, Ubuntu, Arch ou openSUSE
+Exec=DistroForge
+Icon=distroforge
+Terminal=false
+Type=Application
+Categories=Development;Utility;
+Keywords=distro;iso;linux;calamares;live-build;
+StartupWMClass=DistroForge

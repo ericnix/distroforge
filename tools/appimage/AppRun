@@ -1,0 +1,12 @@
+#!/bin/sh
+# AppRun do DistroForge.
+#
+# Dois motivos para existir como script em vez do binário direto:
+#  1. o catálogo precisa viajar com a imagem — o Catalog.locate() cai em
+#     DISTROFORGE_CATALOG quando não acha catalog/bases.yaml subindo
+#     diretórios (dentro da imagem montada não há árvore de repositório);
+#  2. o PyInstaller extrai/resolve o bundle a partir da imagem montada, e
+#     partir do diretório real do AppImage evita problemas de caminho.
+HERE="$(dirname "$(readlink -f "$0")")"
+export DISTROFORGE_CATALOG="${DISTROFORGE_CATALOG:-$HERE/usr/share/distroforge/catalog}"
+exec "$HERE/usr/lib/DistroForge/DistroForge" "$@"
