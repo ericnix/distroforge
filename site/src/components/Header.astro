@@ -1,19 +1,25 @@
 ---
 import { SITE } from '../config';
+import { LANGS, NATIVE_NAME, pathFor, t, tf, type Lang } from '../i18n';
 import ThemeToggle from './ThemeToggle.astro';
 
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
 const links = [
-  { href: '#montar', label: 'Montar' },
-  { href: '#instalador', label: 'Instalador' },
-  { href: '#como-funciona', label: 'Como funciona' },
-  { href: '#catalogo', label: 'Catálogo' },
-  { href: '#roadmap', label: 'Roadmap' },
+  { href: '#montar', label: t(lang, 'header.nav.build') },
+  { href: '#instalador', label: t(lang, 'header.nav.installer') },
+  { href: '#como-funciona', label: t(lang, 'header.nav.howItWorks') },
+  { href: '#catalogo', label: t(lang, 'header.nav.catalog') },
+  { href: '#roadmap', label: t(lang, 'header.nav.roadmap') },
 ];
 ---
 
 <header class="sticky top-0 z-40 border-b border-ink-800/80 bg-ink-950/80 backdrop-blur-md">
   <div class="page flex h-16 items-center justify-between gap-4">
-    <a href="#topo" class="flex items-center gap-2.5" aria-label={`${SITE.name} — início`}>
+    <a href="#topo" class="flex items-center gap-2.5" aria-label={tf(lang, 'header.brand.home', { name: SITE.name })}>
       <span class="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-brand-400 to-brand-600 shadow-lg shadow-brand-600/20">
         <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="#06070b" stroke-width="2.4"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -25,7 +31,7 @@ const links = [
       <span class="chip hidden sm:inline-flex">alpha</span>
     </a>
 
-    <nav class="hidden items-center gap-1 md:flex" aria-label="Seções">
+    <nav class="hidden items-center gap-1 md:flex" aria-label={t(lang, 'header.nav.sections')}>
       {links.map((link) => (
         <a
           href={link.href}
@@ -37,8 +43,42 @@ const links = [
     </nav>
 
     <div class="flex items-center gap-2">
-      <a href="#montar" class="btn-primary !px-3 !py-2 text-[13px] md:hidden">Montar</a>
-      <ThemeToggle />
+      <a href="#montar" class="btn-primary !px-3 !py-2 text-[13px] md:hidden">{t(lang, 'header.nav.build')}</a>
+
+      <!-- Idioma: cada opção leva para a rota daquele idioma (/, /es/, /pt/, /zh/). -->
+      <details class="group relative">
+        <summary
+          class="btn-ghost !px-2.5 !py-2 cursor-pointer list-none text-[13px]"
+          aria-label={tf(lang, 'header.lang.current', { name: NATIVE_NAME[lang] })}
+          title={t(lang, 'header.lang.label')}
+        >
+          {lang.toUpperCase()}
+          <svg viewBox="0 0 16 16" class="size-3 opacity-60" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" />
+          </svg>
+        </summary>
+        <ul
+          class="absolute right-0 top-full z-50 mt-2 w-40 overflow-hidden rounded-lg border border-ink-600 bg-ink-850 py-1 shadow-xl"
+        >
+          {LANGS.map((option) => (
+            <li>
+              <a
+                href={pathFor(option)}
+                aria-current={option === lang ? 'page' : undefined}
+                class={`flex items-center justify-between px-3 py-2 text-sm transition-colors hover:bg-ink-800 ${
+                  option === lang ? 'text-fg' : 'text-fog-400'
+                }`}
+              >
+                {NATIVE_NAME[option]}
+                <span class="font-mono text-[11px] text-fog-500">{option.toUpperCase()}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+
+      <ThemeToggle lang={lang} />
       <a
         href={SITE.repo}
         class="btn-ghost !px-3 !py-2 text-[13px]"

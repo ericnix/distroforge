@@ -1,39 +1,48 @@
 ---
 import catalog from '../data/catalog.json';
+import { t, type Lang, type Key } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+// Guarda a chave, não o texto: "perfil JSON (Agama)" estava em PT-BR e o
+// valor traduzido mora no dicionário. Os outros dois já eram técnicos, mas
+// a coluna passou a ser chave de ponta a ponta.
+function netinstallKey(installer: string): Key {
+  if (installer === 'Calamares') return 'matrix.netinstall.calamares';
+  if (installer === 'Anaconda') return 'matrix.netinstall.anaconda';
+  return 'matrix.netinstall.agama';
+}
 
 const rows = catalog.bases.map((base) => ({
   ...base,
-  netinstall:
-    base.installer === 'Calamares'
-      ? 'packagechooser + netinstall'
-      : base.installer === 'Anaconda'
-        ? 'kickstart %packages'
-        : 'perfil JSON (Agama)',
+  netinstallKey: netinstallKey(base.installer),
 }));
 ---
 
 <section id="backends" class="page scroll-mt-24 py-20">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div class="max-w-2xl">
-      <p class="eyebrow">Backends</p>
-      <h2 class="h2 mt-2">Cada base no seu habitat.</h2>
-      <p class="muted mt-2 text-sm leading-relaxed">
-        O build roda dentro de um container da própria base. Debian e Ubuntu compartilham o
-        <code class="kbd">live-build</code>; Arch usa <code class="kbd">archiso</code>.
-      </p>
+      <p class="eyebrow">{t(lang, 'matrix.eyebrow')}</p>
+      <h2 class="h2 mt-2">{t(lang, 'matrix.title')}</h2>
+      <!-- set:html porque a frase contém <code class="kbd">live-build</code>
+           e <code class="kbd">archiso</code> — a marcação mora no valor da chave. -->
+      <p class="muted mt-2 text-sm leading-relaxed" set:html={t(lang, 'matrix.description')} />
     </div>
-    <span class="chip">3 de 5 no MVP</span>
+    <span class="chip">{t(lang, 'matrix.chip')}</span>
   </div>
 
   <div class="mt-8 overflow-x-auto rounded-xl border border-ink-700">
     <table class="w-full min-w-[42rem] border-collapse text-left text-sm">
       <thead>
         <tr class="border-b border-ink-700 bg-ink-850 text-[11px] uppercase tracking-wider text-fog-500">
-          <th scope="col" class="px-4 py-3 font-semibold">Base</th>
-          <th scope="col" class="px-4 py-3 font-semibold">Builder</th>
-          <th scope="col" class="px-4 py-3 font-semibold">Instalador</th>
-          <th scope="col" class="px-4 py-3 font-semibold">Netinstall</th>
-          <th scope="col" class="px-4 py-3 font-semibold">Status</th>
+          <th scope="col" class="px-4 py-3 font-semibold">{t(lang, 'matrix.th.base')}</th>
+          <th scope="col" class="px-4 py-3 font-semibold">{t(lang, 'matrix.th.builder')}</th>
+          <th scope="col" class="px-4 py-3 font-semibold">{t(lang, 'matrix.th.installer')}</th>
+          <th scope="col" class="px-4 py-3 font-semibold">{t(lang, 'matrix.th.netinstall')}</th>
+          <th scope="col" class="px-4 py-3 font-semibold">{t(lang, 'matrix.th.status')}</th>
         </tr>
       </thead>
       <tbody>
@@ -48,12 +57,12 @@ const rows = catalog.bases.map((base) => ({
             </td>
             <td class="px-4 py-3 font-mono text-xs text-fog-300">{row.builder}</td>
             <td class="px-4 py-3 font-mono text-xs text-fog-300">{row.installer}</td>
-            <td class="px-4 py-3 text-xs text-fog-400">{row.netinstall}</td>
+            <td class="px-4 py-3 text-xs text-fog-400">{t(lang, row.netinstallKey)}</td>
             <td class="px-4 py-3">
               {row.status === 'stable' ? (
                 <span class="chip !border-mint-400/30 !text-mint-400">MVP</span>
               ) : (
-                <span class="chip">planejado</span>
+                <span class="chip">{t(lang, 'matrix.status.planned')}</span>
               )}
             </td>
           </tr>
@@ -63,7 +72,6 @@ const rows = catalog.bases.map((base) => ({
   </div>
 
   <p class="mt-3 text-xs text-fog-500">
-    Fedora e openSUSE não usam Calamares: entram com Anaconda (kickstart parcial) e Agama (perfil
-    JSON), em fases posteriores.
+    {t(lang, 'matrix.footnote')}
   </p>
 </section>

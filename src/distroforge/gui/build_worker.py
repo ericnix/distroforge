@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
 
+from ..i18n import t
 from ..orchestrator import Orchestrator
 from ..profile import Profile
 
@@ -33,6 +34,6 @@ class BuildWorker(QThread):
             self.failed.emit(str(error))
             return
         if result.iso is None:
-            self.failed.emit("o build terminou sem gerar ISO")
+            self.failed.emit(t("build.worker.no_iso"))
             return
         self.succeeded.emit(str(result.iso))

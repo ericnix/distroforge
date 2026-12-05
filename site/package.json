@@ -7,6 +7,7 @@
   "description": "Site interativo do DistroForge — construtor de distros Linux com GUI",
   "scripts": {
     "catalog": "node scripts/export_catalog.mjs",
+    "check:i18n": "node --experimental-strip-types scripts/check-i18n.mjs",
     "predev": "npm run catalog",
     "dev": "astro dev",
     "prebuild": "npm run catalog",

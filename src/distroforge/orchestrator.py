@@ -13,6 +13,7 @@ from pathlib import Path
 from .builders import BUILDERS, BuildError, BuildResult
 from .catalog import Catalog, CatalogError, Resolution
 from .container import remove_tree
+from .i18n import t
 from .installers import INSTALLERS
 from .profile import Profile
 
@@ -56,13 +57,17 @@ class Orchestrator:
         if builder_name not in BUILDERS or installer_name not in INSTALLERS:
             missing = []
             if builder_name not in BUILDERS:
-                missing.append(f"builder '{builder_name}'")
+                missing.append(t("orchestrator.missing.builder", name=builder_name))
             if installer_name not in INSTALLERS:
-                missing.append(f"instalador '{installer_name}'")
+                missing.append(t("orchestrator.missing.installer", name=installer_name))
             raise CatalogError(
-                f"{base.label}: {' e '.join(missing)} ainda não implementado(s). "
-                f"Builders: {', '.join(sorted(BUILDERS))}. "
-                f"Instaladores: {', '.join(sorted(INSTALLERS))}."
+                t(
+                    "orchestrator.error.unimplemented",
+                    base=base.label,
+                    missing=t("orchestrator.missing.join").join(missing),
+                    builders=", ".join(sorted(BUILDERS)),
+                    installers=", ".join(sorted(INSTALLERS)),
+                )
             )
 
         return Plan(
@@ -78,30 +83,23 @@ class Orchestrator:
         base = resolution.base
 
         if not base.is_stable:
-            warnings.append(f"'{base.label}' ainda não está estável no catálogo")
+            warnings.append(t("orchestrator.warn.unstable", base=base.label))
         if profile.install_mode == "offline":
-            warnings.append(
-                "install_mode=offline ainda não implementado; o build gerado é netinstall"
-            )
+            warnings.append(t("orchestrator.warn.offline"))
         if profile.arch != "amd64":
-            warnings.append(f"arquitetura '{profile.arch}' não foi validada (só amd64)")
+            warnings.append(t("orchestrator.warn.arch_untested", arch=profile.arch))
         if base.id == "ubuntu":
-            warnings.append(
-                "build de Ubuntu a partir de container Debian ainda não validado no PoC"
-            )
+            warnings.append(t("orchestrator.warn.ubuntu_poc"))
         if resolution.desktop.kind == "wm":
-            warnings.append(
-                f"'{resolution.desktop.label}' é window manager; "
-                "a sessão live ainda sobe openbox apenas para o instalador"
-            )
+            warnings.append(t("orchestrator.warn.wm", desktop=resolution.desktop.label))
 
         external = [app.label for app in resolution.apps if app.external]
         if external:
             warnings.append(
-                "apps que exigem repositório de terceiros: " + ", ".join(external)
+                t("orchestrator.warn.external_apps", apps=", ".join(external))
             )
         if not resolution.apps:
-            warnings.append("nenhum app selecionado além do desktop")
+            warnings.append(t("orchestrator.warn.no_apps"))
 
         return warnings
 
@@ -120,7 +118,7 @@ class Orchestrator:
         if workdir.exists():
             if not force:
                 raise FileExistsError(
-                    f"{workdir} já existe; use --force para substituir"
+                    t("orchestrator.error.workdir_exists", path=workdir)
                 )
             remove_tree(workdir)
         workdir.mkdir(parents=True)
@@ -163,11 +161,15 @@ class Orchestrator:
 
         if result.returncode != 0:
             raise BuildError(
-                f"build falhou com código {result.returncode}; log em {result.log}"
+                t(
+                    "orchestrator.error.build_failed",
+                    code=result.returncode,
+                    log=result.log,
+                )
             )
         if result.iso is None or not result.iso.is_file():
             raise BuildError(
-                f"o build terminou sem gerar ISO; veja o log em {result.log}"
+                t("orchestrator.error.no_iso", log=result.log)
             )
 
         destination = Path(out_dir) / profile.iso_name

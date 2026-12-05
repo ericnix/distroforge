@@ -32,6 +32,7 @@ from pathlib import Path
 
 from ..catalog import Catalog, Resolution
 from ..container import container_command, run
+from ..i18n import t
 from ..profile import Profile
 from .base import Builder, BuildResult
 
@@ -168,7 +169,7 @@ class KiwiBuilder(Builder):
         source = overlay / "autoinst.json"
         if not source.is_file():
             raise FileNotFoundError(
-                f"o installer do openSUSE não escreveu {source.name} no overlay"
+                t("builders.kiwi.missing_autoinst", name=source.name)
             )
         written.append(
             self._write(workdir / "autoinst.json", source.read_text(encoding="utf-8"))

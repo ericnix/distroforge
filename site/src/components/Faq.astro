@@ -1,40 +1,27 @@
 ---
+import { t, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+// Só as chaves moram no array; as frases (PT-BR → EN) vivem no dicionário.
 const faq = [
-  {
-    q: 'Isso cria uma distro Linux de verdade?',
-    a: 'Cria um remaster com instalador: o sistema instalado usa os repositórios da base (Debian, Ubuntu, Arch ou openSUSE) para atualizações. Ter repositório próprio, chave GPG e pipeline de pacotes é um projeto separado, de meses.',
-  },
-  {
-    q: 'Preciso de internet para instalar?',
-    a: 'Sim, no modelo netinstall: a ISO tem só a base mínima e o instalador, e baixa o desktop e os programas durante a instalação (1,5–3 GB). Sem rede, a ISO ainda entrega um sistema mínimo funcional graças ao fallback offline.',
-  },
-  {
-    q: 'Quanto de disco e RAM para buildar?',
-    a: 'Cerca de 15–25 GB de disco por build e 4–8 GB de RAM. O build roda em container podman privilegiado, porque precisa de loop devices e mounts.',
-  },
-  {
-    q: 'Funciona com Secure Boot ligado?',
-    a: 'Debian e Ubuntu usam shim assinado, então a ISO boota com Secure Boot ativo. No Arch é preciso desligar o Secure Boot ou configurar sbctl — está documentado no plano.',
-  },
-  {
-    q: 'Por que Calamares no Debian, Ubuntu e Arch?',
-    a: 'Porque é o instalador que essas bases já usam em lives (Debian live, sabores do Ubuntu, EndeavourOS/Manjaro). Fedora usa Anaconda e openSUSE usa Agama: forçar Calamares ali seria reescrever o instalador delas.',
-  },
-  {
-    q: 'Posso usar Ubuntu como base e chamar a distro de Ubuntu?',
-    a: 'Não. A política de marca do Ubuntu é rígida e proíbe usar nome e logo. Debian é mais permissivo, mas ainda exige nome próprio e crédito. O branding do DistroForge já nasce com nome próprio.',
-  },
-  {
-    q: 'Qual a licença?',
-    a: 'GPL-3.0-or-later para o código e este site. As distros geradas seguem as licenças das bases e dos pacotes que você instalar.',
-  },
-];
+  { qKey: 'faq.item1.q', aKey: 'faq.item1.a' },
+  { qKey: 'faq.item2.q', aKey: 'faq.item2.a' },
+  { qKey: 'faq.item3.q', aKey: 'faq.item3.a' },
+  { qKey: 'faq.item4.q', aKey: 'faq.item4.a' },
+  { qKey: 'faq.item5.q', aKey: 'faq.item5.a' },
+  { qKey: 'faq.item6.q', aKey: 'faq.item6.a' },
+  { qKey: 'faq.item7.q', aKey: 'faq.item7.a' },
+] as const;
 ---
 
 <section id="faq" class="page scroll-mt-24 py-20">
   <div class="max-w-2xl">
-    <p class="eyebrow">FAQ</p>
-    <h2 class="h2 mt-2">Perguntas diretas.</h2>
+    <p class="eyebrow">{t(lang, 'faq.eyebrow')}</p>
+    <h2 class="h2 mt-2">{t(lang, 'faq.title')}</h2>
   </div>
 
   <div class="mt-8 max-w-3xl divide-y divide-ink-800 border-y border-ink-800">
@@ -43,7 +30,7 @@ const faq = [
         <summary
           class="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-fog-100 marker:hidden"
         >
-          {item.q}
+          {t(lang, item.qKey)}
           <svg
             viewBox="0 0 16 16"
             class="size-4 shrink-0 text-fog-500 transition-transform group-open:rotate-180"
@@ -57,7 +44,7 @@ const faq = [
             <path d="M4 6l4 4 4-4" />
           </svg>
         </summary>
-        <p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-fog-400">{item.a}</p>
+        <p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-fog-400">{t(lang, item.aKey)}</p>
       </details>
     ))}
   </div>

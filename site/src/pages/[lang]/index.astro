@@ -1,0 +1,21 @@
+---
+/**
+ * Uma rota por idioma além do principal: `/es/`, `/pt/`, `/zh/`.
+ *
+ * O inglês fica em `/` (ver pages/index.astro) para ser o padrão de quem
+ * chega sem idioma explícito — e para não termos duas URLs apontando para
+ * o mesmo conteúdo, o que faria o buscador escolher uma ao acaso.
+ */
+import HomePage from '../../components/HomePage.astro';
+import { LANGS, DEFAULT_LANG, isLang } from '../../i18n';
+
+export function getStaticPaths() {
+  return LANGS.filter((lang) => lang !== DEFAULT_LANG).map((lang) => ({
+    params: { lang },
+  }));
+}
+
+const { lang: raw } = Astro.params;
+const lang = isLang(raw) ? raw : DEFAULT_LANG;
+---
+<HomePage lang={lang} />

@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .i18n import t
+
 
 class ContainerError(RuntimeError):
     pass
@@ -28,9 +30,7 @@ def runtime() -> str | None:
 def require_runtime() -> str:
     found = runtime()
     if found is None:
-        raise ContainerError(
-            "podman (ou docker) não encontrado; instale um deles para rodar o build"
-        )
+        raise ContainerError(t("container.error.no_runtime"))
     return found
 
 
@@ -80,7 +80,7 @@ def remove_tree(path: Path) -> None:
     engine = runtime()
     if engine is None:
         raise ContainerError(
-            f"sem permissão para remover {path} e podman/docker não está disponível"
+            t("container.error.remove_denied", path=path)
         )
 
     parent = path.resolve().parent
@@ -102,7 +102,7 @@ def remove_tree(path: Path) -> None:
     )
     if completed.returncode != 0 or path.exists():
         raise ContainerError(
-            f"não foi possível remover {path}: {completed.stderr.strip()}"
+            t("container.error.remove_failed", path=path, stderr=completed.stderr.strip())
         )
 
 
@@ -114,11 +114,15 @@ def run(
     """Roda o comando, ecoando a saída e gravando tudo no log.
 
     ``on_line`` recebe cada linha (a GUI usa isso para o log ao vivo).
+
+    i18n: a saída de build — linhas dos scripts gerados em ``builders/``, o
+    cabeçalho ``$ ...`` abaixo, o ``build.log`` e o painel de log da GUI — é
+    deliberadamente TÉCNICA e não é traduzida: é o que se copia numa busca ao
+    depurar, e traduzir perderia os termos (``mkarchiso``, ``xorriso``...).
+    Só as exceções que sobem para a CLI e para os diálogos são localizadas.
     """
     if runtime() is None:
-        raise ContainerError(
-            "podman (ou docker) não encontrado; instale um deles para rodar o build"
-        )
+        raise ContainerError(t("container.error.no_runtime"))
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("w", encoding="utf-8") as log:
         header = "$ " + " ".join(command) + "\n"
@@ -136,7 +140,9 @@ def run(
                 bufsize=1,
             )
         except FileNotFoundError as error:
-            raise ContainerError(f"não foi possível executar {command[0]}: {error}") from error
+            raise ContainerError(
+                t("container.error.exec_failed", command=command[0], error=error)
+            ) from error
         assert process.stdout is not None
         for line in process.stdout:
             sys.stdout.write(line)

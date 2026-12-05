@@ -14,6 +14,8 @@ from typing import Any, Iterable
 
 import yaml
 
+from .i18n import t
+
 # Estimativas usadas no site: base mínima instalada + expansão dos pacotes.
 BASE_MIN_MB = {
     "debian": 1300,
@@ -24,6 +26,18 @@ BASE_MIN_MB = {
 }
 DISK_EXPANSION = 1.9
 ISO_OVERHEAD_MB = 30
+
+
+def _i18n_map(value: Any) -> dict[str, str]:
+    """Normaliza um ``summary_i18n``/``note_i18n`` do YAML.
+
+    Aceita o mapa como está e devolve vazio para qualquer coisa fora do
+    esperado (string, lista, None) — o fallback é o campo base em PT-BR,
+    então uma tradução malformada não pode derrubar a leitura do catálogo.
+    """
+    if not isinstance(value, dict):
+        return {}
+    return {str(lang): str(text) for lang, text in value.items() if text}
 
 
 class CatalogError(ValueError):
@@ -43,10 +57,18 @@ class Base:
     accent: str
     summary: str
     codename: str = ""
+    # Traduções do `summary` por idioma (`summary_i18n` no YAML). O campo
+    # base é o PT-BR e serve de fallback — em idioma sem tradução, é ele
+    # que aparece, em vez da chave ou do vazio.
+    summary_i18n: dict[str, str] = field(default_factory=dict)
 
     @property
     def is_stable(self) -> bool:
         return self.status == "stable"
+
+    def summary_for(self, lang: str) -> str:
+        """Resumo no idioma pedido, caindo no PT-BR do catálogo."""
+        return self.summary_i18n.get(lang) or self.summary
 
     @property
     def build_codename(self) -> str:
@@ -70,9 +92,19 @@ class Item:
     default: bool = False
     external: bool = False
     note: str = ""
+    summary_i18n: dict[str, str] = field(default_factory=dict)
+    note_i18n: dict[str, str] = field(default_factory=dict)
 
     def available(self, base: str) -> bool:
         return bool(self.pkgs.get(base))
+
+    def summary_for(self, lang: str) -> str:
+        """Resumo no idioma pedido, caindo no PT-BR do catálogo."""
+        return self.summary_i18n.get(lang) or self.summary
+
+    def note_for(self, lang: str) -> str:
+        """Nota (só alguns itens têm) no idioma pedido, com o mesmo fallback."""
+        return self.note_i18n.get(lang) or self.note
 
     def packages(self, base: str) -> list[str]:
         return list(self.pkgs.get(base, []))
@@ -129,7 +161,7 @@ class Catalog:
         if env:
             root = Path(env).expanduser().resolve()
             if not (root / "bases.yaml").is_file():
-                raise CatalogError(f"DISTROFORGE_CATALOG não contém bases.yaml: {root}")
+                raise CatalogError(t("catalog.error.env_no_bases", root=root))
             return cls(root)
 
         candidates: list[Path] = []
@@ -148,21 +180,18 @@ class Catalog:
                 if (root / "bases.yaml").is_file():
                     return cls(root)
 
-        raise CatalogError(
-            "catálogo não encontrado (procurei por catalog/bases.yaml); "
-            "rode dentro do repositório ou defina DISTROFORGE_CATALOG"
-        )
+        raise CatalogError(t("catalog.error.not_found"))
 
     def _load(self, name: str) -> dict[str, Any]:
         path = self.root / name
         if not path.is_file():
-            raise CatalogError(f"arquivo do catálogo ausente: {path}")
+            raise CatalogError(t("catalog.error.missing_file", path=path))
         try:
             data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         except yaml.YAMLError as error:
-            raise CatalogError(f"YAML inválido em {path}: {error}") from error
+            raise CatalogError(t("catalog.error.invalid_yaml", path=path, error=error)) from error
         if not isinstance(data, dict):
-            raise CatalogError(f"{path} deveria conter um mapa YAML")
+            raise CatalogError(t("catalog.error.not_a_map", path=path))
         return data
 
     @staticmethod
@@ -180,16 +209,17 @@ class Catalog:
                 installer=str(entry.get("installer", "")),
                 accent=str(entry.get("accent", "#3b82f6")),
                 summary=str(entry.get("summary", "")),
+                summary_i18n=_i18n_map(entry.get("summary_i18n")),
             )
         except KeyError as error:
-            raise CatalogError(f"base sem campo obrigatório: {error}") from error
+            raise CatalogError(t("catalog.error.base_missing_field", error=error)) from error
 
     @staticmethod
     def _item(entry: dict[str, Any], kind: str) -> Item:
         try:
             item_id = str(entry["id"])
         except KeyError as error:
-            raise CatalogError(f"{kind} sem 'id' no catálogo") from error
+            raise CatalogError(t("catalog.error.item_missing_id", kind=kind)) from error
         pkgs = {
             str(base): [str(pkg) for pkg in (values or [])]
             for base, values in (entry.get("pkgs") or {}).items()
@@ -209,6 +239,8 @@ class Catalog:
             default=bool(entry.get("default", False)),
             external=bool(entry.get("external", False)),
             note=str(entry.get("note", "")),
+            summary_i18n=_i18n_map(entry.get("summary_i18n")),
+            note_i18n=_i18n_map(entry.get("note_i18n")),
         )
 
     def _validate(self) -> None:
@@ -217,23 +249,40 @@ class Catalog:
         for item in (*self._desktops, *self._wms, *self._apps):
             for base_id in item.pkgs:
                 if base_id not in self._bases_by_id:
-                    problems.append(f"{item.kind}/{item.id}: base desconhecida '{base_id}'")
+                    problems.append(
+                        t(
+                            "catalog.validate.unknown_base",
+                            kind=item.kind,
+                            id=item.id,
+                            base=base_id,
+                        )
+                    )
             if not item.pkgs:
-                problems.append(f"{item.kind}/{item.id}: sem pacotes para base alguma")
+                problems.append(
+                    t("catalog.validate.no_packages", kind=item.kind, id=item.id)
+                )
 
         categories = {str(category.get("id")) for category in self._categories}
         for app in self._apps:
             if app.category and app.category not in categories:
-                problems.append(f"app/{app.id}: categoria desconhecida '{app.category}'")
+                problems.append(
+                    t(
+                        "catalog.validate.unknown_category",
+                        id=app.id,
+                        category=app.category,
+                    )
+                )
 
         seen: set[str] = set()
         for item in (*self._desktops, *self._wms, *self._apps):
             if item.id in seen:
-                problems.append(f"id duplicado no catálogo: '{item.id}'")
+                problems.append(t("catalog.validate.duplicate_id", id=item.id))
             seen.add(item.id)
 
         if problems:
-            raise CatalogError("catálogo inválido:\n  - " + "\n  - ".join(problems))
+            raise CatalogError(
+                t("catalog.validate.invalid", problems="\n  - ".join(problems))
+            )
 
     # --------------------------------------------------------------- queries
 
@@ -262,7 +311,11 @@ class Catalog:
             return self._bases_by_id[base_id]
         except KeyError:
             raise CatalogError(
-                f"base '{base_id}' não existe no catálogo (disponíveis: {', '.join(self._bases_by_id)})"
+                t(
+                    "catalog.error.unknown_base",
+                    base=base_id,
+                    available=", ".join(self._bases_by_id),
+                )
             ) from None
 
     def app(self, app_id: str) -> Item | None:
@@ -300,10 +353,14 @@ class Catalog:
         graphical = self.graphical_for(base.id)
         desktop = next((item for item in graphical if item.id == profile.desktop), None)
         if desktop is None:
-            available = ", ".join(item.id for item in graphical) or "nenhum"
+            available = ", ".join(item.id for item in graphical) or t("catalog.none")
             raise CatalogError(
-                f"'{profile.desktop}' não está disponível em {base.label} "
-                f"(disponíveis: {available})"
+                t(
+                    "catalog.error.desktop_unavailable",
+                    desktop=profile.desktop,
+                    base=base.label,
+                    available=available,
+                )
             )
 
         apps: list[Item] = []
@@ -319,10 +376,14 @@ class Catalog:
                 apps.append(app)
 
         if unknown:
-            raise CatalogError(f"apps desconhecidos: {', '.join(unknown)}")
+            raise CatalogError(t("catalog.error.unknown_apps", apps=", ".join(unknown)))
         if unavailable:
             raise CatalogError(
-                f"apps indisponíveis em {base.label}: {', '.join(unavailable)}"
+                t(
+                    "catalog.error.unavailable_apps",
+                    base=base.label,
+                    apps=", ".join(unavailable),
+                )
             )
 
         packages = _dedupe([*desktop.packages(base.id), *(pkg for app in apps for pkg in app.packages(base.id))])
@@ -344,7 +405,7 @@ class Catalog:
 def _require_list(doc: dict[str, Any], key: str, filename: str) -> list[dict[str, Any]]:
     value = doc.get(key)
     if not isinstance(value, list):
-        raise CatalogError(f"{filename}: '{key}' precisa ser uma lista")
+        raise CatalogError(t("catalog.error.list_required", filename=filename, key=key))
     return value
 
 

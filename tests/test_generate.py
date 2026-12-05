@@ -642,7 +642,9 @@ def test_base_fedora_ainda_sem_adapter(orchestrator: Orchestrator):
 def test_aviso_de_repo_externo(tmp_path, orchestrator: Orchestrator):
     profile = Profile(base="debian", desktop="kde", apps=["brave"])
     plan = orchestrator.plan(profile)
-    assert any("terceiros" in warning for warning in plan.warnings)
+    assert any(
+        "third-party repository" in warning for warning in plan.warnings
+    )
 
 
 def test_dry_run_debian(tmp_path, orchestrator: Orchestrator, profile: Profile):

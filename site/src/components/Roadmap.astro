@@ -1,62 +1,73 @@
 ---
+import { t, tf, type Lang, type Key } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+// O array guarda chaves (`titleKey`/`textKey`/`effortKey`) e o template
+// resolve com `t(lang, …)`. `status` continua sendo a chave de estilo
+// (PT-BR) usada em statusStyle e nas comparações do template — só o
+// rótulo visível é traduzido, via statusLabelKey.
 const phases = [
   {
     n: '0',
-    title: 'Prova de conceito',
-    text: 'Debian mínimo + Calamares + netinstall instalando KDE em VM. É bloqueante: se não fechar, o resto não existe.',
-    effort: '3–5 dias',
+    titleKey: 'roadmap.p0.title',
+    textKey: 'roadmap.p0.text',
+    effortKey: 'roadmap.p0.effort',
     status: 'concluído',
     mvp: true,
   },
   {
     n: '1',
-    title: 'Núcleo + CLI',
-    text: 'Perfil pydantic, catálogo e orquestrador. distroforge build profile.yaml gera a ISO.',
-    effort: '1 semana',
+    titleKey: 'roadmap.p1.title',
+    textKey: 'roadmap.p1.text',
+    effortKey: 'roadmap.p1.effort',
     status: 'concluído',
     mvp: true,
   },
   {
     n: '2',
-    title: 'Interface PySide6',
-    text: 'Wizard de 4 passos, log do build ao vivo e botão para testar a ISO no QEMU.',
-    effort: '1–2 semanas',
+    titleKey: 'roadmap.p2.title',
+    textKey: 'roadmap.p2.text',
+    effortKey: 'roadmap.p2.effort',
     status: 'concluído',
     mvp: true,
   },
   {
     n: '3',
-    title: 'Arch + Ubuntu',
-    text: 'Builder archiso e adapter Arch. Ubuntu entra de graça no live-build.',
-    effort: '1–2 semanas',
+    titleKey: 'roadmap.p3.title',
+    textKey: 'roadmap.p3.text',
+    effortKey: 'roadmap.p3.effort',
     status: 'concluído',
     mvp: true,
   },
   {
     n: '4',
-    title: 'Catálogo rico',
-    text: '6 desktops, 5 WMs, ~40 apps, passo de Wi-Fi no live e fallback offline mínimo.',
-    effort: '1–2 semanas',
+    titleKey: 'roadmap.p4.title',
+    textKey: 'roadmap.p4.text',
+    effortKey: 'roadmap.p4.effort',
     status: 'concluído',
     mvp: true,
   },
   {
     n: '5',
-    title: 'openSUSE',
-    text: 'Builder kiwi e adapter Agama: o perfil vira JSON, sem tocar no instalador.',
-    effort: '2–3 semanas',
+    titleKey: 'roadmap.p5.title',
+    textKey: 'roadmap.p5.text',
+    effortKey: 'roadmap.p5.effort',
     status: 'concluído',
     mvp: false,
   },
   {
     n: '6',
-    title: 'Fedora',
-    text: 'Builder lorax, kickstart interativo e, só se indispensável, um addon do Anaconda.',
-    effort: '3–4 semanas',
+    titleKey: 'roadmap.p6.title',
+    textKey: 'roadmap.p6.text',
+    effortKey: 'roadmap.p6.effort',
     status: 'planejado',
     mvp: false,
   },
-];
+] as const;
 
 const statusStyle: Record<string, string> = {
   'próximo': '!border-brand-500/40 !text-brand-300',
@@ -64,19 +75,25 @@ const statusStyle: Record<string, string> = {
   'concluído': '!border-mint-400/40 !text-mint-400',
   'planejado': '',
 };
+
+const statusLabelKey: Record<string, Key> = {
+  'próximo': 'roadmap.status.next',
+  'em andamento': 'roadmap.status.inProgress',
+  'concluído': 'roadmap.status.done',
+  'planejado': 'roadmap.status.planned',
+};
 ---
 
 <section id="roadmap" class="page scroll-mt-24 py-20">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div class="max-w-2xl">
-      <p class="eyebrow">Roadmap</p>
-      <h2 class="h2 mt-2">Do PoC à ISO em ~6 semanas.</h2>
+      <p class="eyebrow">{t(lang, 'roadmap.eyebrow')}</p>
+      <h2 class="h2 mt-2">{t(lang, 'roadmap.title')}</h2>
       <p class="muted mt-2 text-sm leading-relaxed">
-        Quatro bases com netinstall real: Debian, Ubuntu, Arch e openSUSE. Sobra o Fedora, que
-        entra com o próprio instalador.
+        {t(lang, 'roadmap.description')}
       </p>
     </div>
-    <span class="chip">estimativas de esforço</span>
+    <span class="chip">{t(lang, 'roadmap.chip')}</span>
   </div>
 
   <ol class="mt-8 space-y-2.5 border-l border-ink-700 pl-6">
@@ -94,15 +111,15 @@ const statusStyle: Record<string, string> = {
         <div class="card flex flex-wrap items-start justify-between gap-3 p-4">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="font-mono text-[11px] text-fog-500">fase {phase.n}</span>
-              <h3 class="font-semibold text-fg">{phase.title}</h3>
+              <span class="font-mono text-[11px] text-fog-500">{tf(lang, 'roadmap.phase.label', { n: phase.n })}</span>
+              <h3 class="font-semibold text-fg">{t(lang, phase.titleKey)}</h3>
               {phase.mvp && <span class="chip !py-0.5 !text-[10px]">MVP</span>}
             </div>
-            <p class="mt-1 max-w-xl text-xs leading-relaxed text-fog-400">{phase.text}</p>
+            <p class="mt-1 max-w-xl text-xs leading-relaxed text-fog-400">{t(lang, phase.textKey)}</p>
           </div>
           <div class="flex shrink-0 items-center gap-2">
-            <span class="font-mono text-[11px] text-fog-500">{phase.effort}</span>
-            <span class={`chip ${statusStyle[phase.status] ?? ''}`}>{phase.status}</span>
+            <span class="font-mono text-[11px] text-fog-500">{t(lang, phase.effortKey)}</span>
+            <span class={`chip ${statusStyle[phase.status] ?? ''}`}>{t(lang, statusLabelKey[phase.status])}</span>
           </div>
         </div>
       </li>

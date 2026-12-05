@@ -191,15 +191,42 @@ Tudo em `catalog/*.yaml`. Regras rápidas:
 Depois de editar, rode `npm run catalog` dentro de `site/` (ou apenas `npm run build`).
 O script valida bases e categorias desconhecidas e falha com mensagem clara.
 
+## Idiomas
+
+O site e o programa falam **inglês, espanhol, português (BR) e chinês
+simplificado**, com o inglês como principal: é ele que mora em `/`, é a
+fonte das traduções e é o fallback — uma chave que ainda não exista num
+idioma cai no inglês, nunca aparece crua.
+
+**Site** — rotas por idioma (`/`, `/es/`, `/pt/`, `/zh/`), geradas no build.
+Sem toggle de cliente: a página já nasce no idioma certo (não pisca) e o
+buscador vê o conteúdo na URL. As chaves moram em `site/src/i18n/<idioma>/`
+por seção, e `t(lang, 'chave')` resolve. Convênio em
+[`site/src/i18n/README.md`](site/src/i18n/README.md).
+
+**Programa** — `distroforge.i18n.t('chave', count=3)`; o idioma vem de
+`DISTROFORGE_LANG`, depois de `LC_ALL`/`LANGUAGE`/`LANG`, e por fim `en`.
+A GUI pode fixar com `set_lang()`.
+
+```bash
+cd site && npm run check:i18n   # chaves faltando, órfãs e cobertura por idioma
+```
+
+O check roda no CI antes do build: uma chave usada e não definida falha o
+pipeline (a página mostraria a chave crua), enquanto um idioma incompleto
+só aparece como barra de progresso — o fallback cobre.
+
 ## Estrutura do site
 
 ```
 site/
 ├── scripts/export_catalog.mjs  # YAML → JSON, com validação
+├── scripts/check-i18n.mjs      # chaves faltando/órfãs + cobertura
 ├── src/
 │   ├── config.ts               # nome, links, licença
+│   ├── i18n/                   # t(), rotas e dicionários por idioma
 │   ├── layouts/Base.astro
-│   ├── pages/{index,404}.astro
+│   ├── pages/{index,404,[lang]/index}.astro
 │   ├── components/
 │   │   ├── Configurator.svelte   # wizard: base → desktop → apps → perfil
 │   │   ├── InstallerMock.svelte  # simulação navegável do Calamares

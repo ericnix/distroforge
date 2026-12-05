@@ -51,7 +51,7 @@ def test_opensuse_vai_para_kiwi_e_agama(
     assert plan.builder == "kiwi"
     assert plan.installer == "agama"
     # a base virou `stable` depois do E2E (fase 5) — sem mais aquele aviso
-    assert not any("não está estável" in w for w in plan.warnings)
+    assert not any("is not stable" in w for w in plan.warnings)
 
 
 def test_opensuse_gera_a_arvore_com_os_dois_adapters(

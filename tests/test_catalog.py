@@ -92,13 +92,13 @@ def test_resolucao_opensuse_pronta_para_a_fase_5(catalog: Catalog):
 
 def test_app_desconhecido(catalog: Catalog):
     profile = Profile(base="debian", desktop="kde", apps=["naoexiste"])
-    with pytest.raises(CatalogError, match="apps desconhecidos: naoexiste"):
+    with pytest.raises(CatalogError, match="unknown apps: naoexiste"):
         catalog.resolve(profile)
 
 
 def test_desktop_indisponivel_na_base(catalog: Catalog):
     profile = Profile(base="fedora", desktop="cinnamon")
-    with pytest.raises(CatalogError, match="não está disponível em Fedora"):
+    with pytest.raises(CatalogError, match="is not available on Fedora"):
         catalog.resolve(profile)
 
 
@@ -129,7 +129,7 @@ def test_catalogo_com_base_desconhecida_falha(tmp_path, catalog: Catalog):
         yaml.safe_dump(desktops, sort_keys=False, allow_unicode=True), encoding="utf-8"
     )
 
-    with pytest.raises(CatalogError, match="base desconhecida 'gentoo'"):
+    with pytest.raises(CatalogError, match="unknown base 'gentoo'"):
         Catalog(root)
 
 

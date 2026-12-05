@@ -47,9 +47,43 @@ function fail(message) {
   process.exit(1);
 }
 
+// Idiomas do site com tradução própria no catálogo. `pt` fica de fora: o
+// texto base (`summary`/`note`) já é o português e serve de fallback.
+const CATALOG_LANGS = new Set(['en', 'es', 'zh']);
+
+/**
+ * `summary_i18n`/`note_i18n` são mapas idioma -> texto. Valida a forma para o
+ * site não receber um mapa malformado (ou um `pt` redundante) que passaria
+ * despercebido até a página renderizar.
+ */
+function validateI18n(group, item, problems) {
+  for (const field of ['summary', 'note']) {
+    const map = item[`${field}_i18n`];
+    if (map === undefined) continue;
+    const where = `${group}/${item.id}: ${field}_i18n`;
+    if (!item[field]) problems.push(`${where} sem ${field} base para fallback`);
+    if (map === null || typeof map !== 'object' || Array.isArray(map)) {
+      problems.push(`${where} não é um mapa idioma -> texto`);
+      continue;
+    }
+    for (const [lang, text] of Object.entries(map)) {
+      if (!CATALOG_LANGS.has(lang)) {
+        problems.push(`${where}: idioma não suportado "${lang}" (esperado en/es/zh)`);
+      }
+      if (typeof text !== 'string' || text.trim() === '') {
+        problems.push(`${where}: texto vazio em "${lang}"`);
+      }
+    }
+  }
+}
+
 function validate(data) {
   const problems = [];
   const baseIds = new Set(data.bases.map((base) => base.id));
+
+  for (const group of ['bases', 'desktops', 'wms']) {
+    for (const item of data[group]) validateI18n(group, item, problems);
+  }
 
   for (const group of ['desktops', 'wms']) {
     for (const item of data[group]) {

@@ -1,15 +1,21 @@
 ---
 import { SITE } from '../config';
+import { t, tf, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
 
 const year = new Date().getFullYear();
 
 const nav = [
-  { href: '#montar', label: 'Montar distro' },
-  { href: '#instalador', label: 'Prévia do instalador' },
-  { href: '#como-funciona', label: 'Como funciona' },
-  { href: '#catalogo', label: 'Catálogo' },
-  { href: '#roadmap', label: 'Roadmap' },
-  { href: '#faq', label: 'FAQ' },
+  { href: '#montar', label: t(lang, 'footer.nav.build') },
+  { href: '#instalador', label: t(lang, 'footer.nav.installer') },
+  { href: '#como-funciona', label: t(lang, 'footer.nav.howItWorks') },
+  { href: '#catalogo', label: t(lang, 'footer.nav.catalog') },
+  { href: '#roadmap', label: t(lang, 'footer.nav.roadmap') },
+  { href: '#faq', label: t(lang, 'footer.nav.faq') },
 ];
 ---
 
@@ -27,17 +33,15 @@ const nav = [
         <span class="font-bold text-fg">{SITE.name}</span>
       </div>
       <p class="mt-3 max-w-sm text-sm leading-relaxed text-fog-400">
-        Construtor de distros Linux: escolha a base, o desktop e os programas, e gere uma ISO
-        netinstall com instalador. O sistema instalado atualiza dos repositórios da própria base.
+        {t(lang, 'footer.about.description')}
       </p>
       <p class="mt-4 text-xs text-fog-500">
-        Não afiliado a Debian, Ubuntu, Arch, Fedora ou openSUSE. Nomes e marcas pertencem aos seus
-        respectivos donos.
+        {t(lang, 'footer.about.disclaimer')}
       </p>
     </div>
 
     <div>
-      <h3 class="text-xs font-semibold uppercase tracking-[0.16em] text-fog-500">Navegar</h3>
+      <h3 class="text-xs font-semibold uppercase tracking-[0.16em] text-fog-500">{t(lang, 'footer.nav.heading')}</h3>
       <ul class="mt-4 space-y-2.5">
         {nav.map((item) => (
           <li>
@@ -50,23 +54,23 @@ const nav = [
     </div>
 
     <div>
-      <h3 class="text-xs font-semibold uppercase tracking-[0.16em] text-fog-500">Projeto</h3>
+      <h3 class="text-xs font-semibold uppercase tracking-[0.16em] text-fog-500">{t(lang, 'footer.project.heading')}</h3>
       <ul class="mt-4 space-y-2.5">
         <li>
           <a href={SITE.repo} target="_blank" rel="noopener noreferrer"
-            class="text-sm text-fog-300 transition-colors hover:text-fg">Repositório</a>
+            class="text-sm text-fog-300 transition-colors hover:text-fg">{t(lang, 'footer.project.repo')}</a>
         </li>
         <li>
           <a href={SITE.docs} target="_blank" rel="noopener noreferrer"
-            class="text-sm text-fog-300 transition-colors hover:text-fg">Documentação</a>
+            class="text-sm text-fog-300 transition-colors hover:text-fg">{t(lang, 'footer.project.docs')}</a>
         </li>
         <li>
           <a href={`${SITE.repo}/issues`} target="_blank" rel="noopener noreferrer"
-            class="text-sm text-fog-300 transition-colors hover:text-fg">Issues</a>
+            class="text-sm text-fog-300 transition-colors hover:text-fg">{t(lang, 'footer.project.issues')}</a>
         </li>
         <li>
           <a href={`${SITE.repo}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer"
-            class="text-sm text-fog-300 transition-colors hover:text-fg">Licença GPL-3.0</a>
+            class="text-sm text-fog-300 transition-colors hover:text-fg">{t(lang, 'footer.project.license')}</a>
         </li>
       </ul>
     </div>
@@ -74,9 +78,9 @@ const nav = [
 
   <div class="border-t border-ink-800/80">
     <div class="page flex flex-col gap-2 py-6 text-xs text-fog-500 sm:flex-row sm:items-center sm:justify-between">
-      <p>© {year} {SITE.name} — software livre sob {SITE.license}.</p>
+      <p>{tf(lang, 'footer.legal.copyright', { year, name: SITE.name, license: SITE.license })}</p>
       <p class="font-mono">
-        <span class="text-mint-400">$</span> buildada com Astro + Svelte + Tailwind
+        <span class="text-mint-400">$</span> {t(lang, 'footer.legal.builtWith')}
       </p>
     </div>
   </div>

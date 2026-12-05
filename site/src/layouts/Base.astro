@@ -3,15 +3,18 @@ import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { SITE } from '../config';
+import { DEFAULT_LANG, HTML_LANG, type Lang } from '../i18n';
 
 interface Props {
   title?: string;
   description?: string;
+  lang?: Lang;
 }
 
 const {
   title = `${SITE.name} — ${SITE.tagline}`,
   description = SITE.description,
+  lang = DEFAULT_LANG,
 } = Astro.props;
 
 const rawBase = import.meta.env.BASE_URL;
@@ -19,7 +22,7 @@ const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 ---
 
 <!doctype html>
-<html lang="pt-BR">
+<html lang={HTML_LANG[lang]}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -93,10 +96,10 @@ const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
     >
       Pular para o conteúdo
     </a>
-    <Header />
+    <Header lang={lang} />
     <main id="conteudo">
       <slot />
     </main>
-    <Footer />
+    <Footer lang={lang} />
   </body>
 </html>

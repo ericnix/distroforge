@@ -1,7 +1,11 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
+  import { HTML_LANG, t, tf, type Lang } from '../i18n';
   import catalog from '../data/catalog.json';
+
+  // Svelte 5 (runes): `export let` é erro de compilação em modo runes — a prop vem de $props().
+  let { lang = 'en' }: { lang?: Lang } = $props();
 
   const bases = catalog.bases;
   const desktops = catalog.desktops;
@@ -15,11 +19,11 @@
   const BASE_MIN_MB = { debian: 1300, ubuntu: 1400, arch: 1000, fedora: 1350, opensuse: 1400 };
 
   const steps = [
-    { n: 1, label: 'Base' },
-    { n: 2, label: 'Desktop' },
-    { n: 3, label: 'Programas' },
-    { n: 4, label: 'Gerar' },
-  ];
+    { n: 1, label: 'config.step.base' },
+    { n: 2, label: 'config.step.desktop' },
+    { n: 3, label: 'config.step.programs' },
+    { n: 4, label: 'config.step.generate' },
+  ] as const;
 
   const tones = [
     'from-brand-400 to-brand-600',
@@ -31,7 +35,7 @@
   ];
 
   let step = $state(1);
-  let name = $state('MinhaDistro');
+  let name = $state(t(lang, 'config.name.default'));
   let base = $state('debian');
   let desktop = $state('kde');
   let copied = $state(false);
@@ -39,6 +43,26 @@
   const selected = new SvelteSet(apps.filter((a) => a.default).map((a) => a.id));
 
   const supports = (item, baseId) => Boolean(item.pkgs && item.pkgs[baseId]);
+
+  /**
+   * Descrição do catálogo no idioma atual.
+   *
+   * Os textos moram no catalog/*.yaml e chegam via JSON: o `summary`/`note`
+   * base é o PT-BR (fallback) e `<campo>_i18n` traz en/es/zh — `pt` não tem
+   * entrada justamente porque o base já é português. Como o texto vem dos
+   * dados e não do dicionário, isto resolve sem `t()`, que só conhece as
+   * chaves de `src/i18n` (o check:i18n valida exatamente essas).
+   */
+  type LocalizedItem = {
+    summary?: string;
+    note?: string;
+    summary_i18n?: Record<string, string>;
+    note_i18n?: Record<string, string>;
+  };
+
+  function localized(item: LocalizedItem, key: 'summary' | 'note' = 'summary'): string {
+    return item[`${key}_i18n`]?.[lang] ?? item[key] ?? '';
+  }
 
   const currentBase = $derived(baseById.get(base));
   const availDesktops = $derived(desktops.filter((d) => supports(d, base)));
@@ -64,7 +88,13 @@
   const desktopShare = $derived(downloadMb > 0 ? Math.round((desktopMb / downloadMb) * 100) : 0);
 
   function fmt(mb) {
-    if (mb >= 1024) return `${(mb / 1024).toFixed(1).replace('.', ',')} GB`;
+    if (mb >= 1024) {
+      // Separador decimal do idioma: 1,8 GB em pt/es, 1.8 GB em en/zh.
+      return `${new Intl.NumberFormat(HTML_LANG[lang], {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }).format(mb / 1024)} GB`;
+    }
     return `${Math.round(mb)} MB`;
   }
 
@@ -75,7 +105,7 @@
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '') || 'minhadistro'
+        .replace(/^-+|-+$/g, '') || 'mydistro'
     );
   }
 
@@ -87,9 +117,9 @@
 
   function buildProfile() {
     const chosen = apps.filter((a) => selected.has(a.id) && supports(a, base)).map((a) => a.id);
-    const safeName = (name.trim() || 'MinhaDistro').replace(/"/g, '');
+    const safeName = (name.trim() || t(lang, 'config.name.default')).replace(/"/g, '');
     return [
-      '# Perfil do DistroForge — revise antes de buildar',
+      t(lang, 'config.profile.comment'),
       'meta:',
       `  name: "${safeName}"`,
       '  version: "1.0"',
@@ -189,16 +219,15 @@
 <section id="montar" class="page scroll-mt-24 py-20">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="eyebrow">Configurador</p>
-      <h2 class="h2 mt-2">Monte a sua, agora.</h2>
+      <p class="eyebrow">{t(lang, 'config.header.eyebrow')}</p>
+      <h2 class="h2 mt-2">{t(lang, 'config.header.title')}</h2>
       <p class="muted mt-2 max-w-xl text-sm leading-relaxed">
-        Escolha a base, o desktop e os programas. Os números são estimativas reais do catálogo — e
-        tudo roda no seu navegador, nada é enviado.
+        {t(lang, 'config.header.description')}
       </p>
     </div>
     <span class="chip">
       <span class="size-1.5 rounded-full bg-mint-400"></span>
-      demo offline · sem servidor
+      {t(lang, 'config.header.offline')}
     </span>
   </div>
 
@@ -212,7 +241,7 @@
           type="button"
           onclick={() => (step = s.n)}
           aria-current={step === s.n ? 'step' : undefined}
-          aria-label={`Passo ${s.n}: ${s.label}`}
+          aria-label={tf(lang, 'config.step.aria', { n: s.n, step: t(lang, s.label) })}
           class="flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 {step ===
           s.n
             ? 'bg-brand-500/10 text-fg'
@@ -232,7 +261,7 @@
               {s.n}
             {/if}
           </span>
-          <span class="hidden sm:inline">{s.label}</span>
+          <span class="hidden sm:inline">{t(lang, s.label)}</span>
         </button>
         {#if s.n < steps.length}
           <span class="h-px w-4 shrink-0 bg-ink-600" aria-hidden="true"></span>
@@ -246,7 +275,7 @@
         {#if step === 1}
           <div class="max-w-md">
             <label for="distro-name" class="text-xs font-semibold uppercase tracking-wider text-fog-500">
-              Nome da distro
+              {t(lang, 'config.name.label')}
             </label>
             <input
               id="distro-name"
@@ -254,7 +283,7 @@
               maxlength="32"
               spellcheck="false"
               class="mt-2 w-full rounded-lg border border-ink-600 bg-ink-950 px-3 py-2.5 text-sm text-fg placeholder:text-fog-500 focus:border-brand-500 focus:outline-none"
-              placeholder="MinhaDistro"
+              placeholder={t(lang, "config.name.default")}
             />
             <p class="mt-1.5 font-mono text-[11px] text-fog-500">
               hostname: {slug(name)} · iso: {slug(name)}-1.0-amd64.iso
@@ -263,7 +292,7 @@
 
           <fieldset class="mt-6">
             <legend class="text-xs font-semibold uppercase tracking-wider text-fog-500">
-              Base do sistema
+              {t(lang, 'config.base.legend')}
             </legend>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
               {#each bases as b}
@@ -288,24 +317,23 @@
                       <span class="font-semibold text-fg">{b.label}</span>
                     </span>
                     {#if b.status !== 'stable'}
-                      <span class="chip !py-0.5 text-[10px]">em breve</span>
+                      <span class="chip !py-0.5 text-[10px]">{t(lang, 'config.base.soon')}</span>
                     {/if}
                   </span>
                   <span class="mt-1 block text-xs text-fog-500">{b.release} · {b.pkg_manager}</span>
-                  <span class="mt-2 block text-xs leading-relaxed text-fog-400">{b.summary}</span>
+                  <span class="mt-2 block text-xs leading-relaxed text-fog-400">{localized(b)}</span>
                   <span class="mt-3 block font-mono text-[11px] text-fog-500">ISO ≈ {fmt(b.iso_size)}</span>
                 </label>
               {/each}
             </div>
             <p class="mt-3 text-xs text-fog-500">
-              Fedora e openSUSE entram com instaladores próprios (Anaconda e Agama), em fases
-              posteriores.
+              {t(lang, 'config.base.note')}
             </p>
           </fieldset>
         {:else if step === 2}
           <fieldset>
             <legend class="text-xs font-semibold uppercase tracking-wider text-fog-500">
-              Ambiente gráfico completo
+              {t(lang, 'config.desktop.legend')}
             </legend>
             <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {#each availDesktops as d, i}
@@ -331,7 +359,7 @@
                       </span>
                     </span>
                   </span>
-                  <span class="mt-2 block text-xs leading-relaxed text-fog-400">{d.summary}</span>
+                  <span class="mt-2 block text-xs leading-relaxed text-fog-400">{localized(d)}</span>
                 </label>
               {/each}
             </div>
@@ -339,7 +367,7 @@
 
           <fieldset class="mt-7">
             <legend class="text-xs font-semibold uppercase tracking-wider text-fog-500">
-              Window managers (você monta o resto)
+              {t(lang, 'config.wm.legend')}
             </legend>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
               {#each availWms as w, i}
@@ -363,32 +391,31 @@
                     </span>
                     <span class="font-mono text-[11px] text-fog-500">{fmt(w.size?.[base] ?? 0)}</span>
                   </span>
-                  <span class="mt-2 block text-xs leading-relaxed text-fog-400">{w.summary}</span>
+                  <span class="mt-2 block text-xs leading-relaxed text-fog-400">{localized(w)}</span>
                   {#if w.note}
-                    <span class="mt-2 block text-[11px] text-amber-400/90">{w.note}</span>
+                    <span class="mt-2 block text-[11px] text-amber-400/90">{localized(w, 'note')}</span>
                   {/if}
                 </label>
               {/each}
             </div>
             {#if availWms.length < 4}
               <p class="mt-3 text-xs text-fog-500">
-                Alguns window managers não são empacotados em {currentBase?.label}; a lista mostra
-                apenas os disponíveis para essa base.
+                {tf(lang, 'config.wm.note', { base: currentBase?.label ?? '' })}
               </p>
             {/if}
           </fieldset>
         {:else if step === 3}
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm text-fog-400">
-              <span class="font-semibold text-fg">{selected.size}</span> selecionados ·
-              <span class="font-mono text-brand-300">{fmt(appsMb)}</span> de download
+              <span class="font-semibold text-fg">{selected.size}</span> {t(lang, 'config.apps.selectedSuffix')}
+              <span class="font-mono text-brand-300">{fmt(appsMb)}</span> {t(lang, 'config.apps.downloadSuffix')}
             </p>
             <div class="flex gap-2">
               <button type="button" class="btn-ghost !px-3 !py-1.5 text-xs" onclick={selectRecommended}>
-                Recomendados
+                {t(lang, 'config.apps.recommended')}
               </button>
               <button type="button" class="btn-ghost !px-3 !py-1.5 text-xs" onclick={clearApps}>
-                Limpar
+                {t(lang, 'config.apps.clear')}
               </button>
             </div>
           </div>
@@ -417,9 +444,9 @@
                           {#if app.external}
                             <span
                               class="shrink-0 rounded border border-amber-400/30 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-400"
-                              title="Requer repositório de terceiros"
+                              title={t(lang, 'config.apps.extraRepoTitle')}
                             >
-                              repo extra
+                              {t(lang, 'config.apps.extraRepo')}
                             </span>
                           {/if}
                         </span>
@@ -438,19 +465,19 @@
             <div class="rounded-xl border border-ink-700 bg-ink-850 p-4">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-fog-500">ISO</p>
               <p class="mt-1 font-mono text-xl font-semibold text-fg">{fmt(isoMb)}</p>
-              <p class="mt-1 text-[11px] text-fog-500">live + instalador</p>
+              <p class="mt-1 text-[11px] text-fog-500">{t(lang, 'config.generate.isoSub')}</p>
             </div>
             <div class="rounded-xl border border-brand-500/30 bg-brand-500/5 p-4">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-brand-300">
-                Download
+                {t(lang, 'config.generate.downloadTitle')}
               </p>
               <p class="mt-1 font-mono text-xl font-semibold text-fg">{fmt(downloadMb)}</p>
-              <p class="mt-1 text-[11px] text-fog-500">durante a instalação</p>
+              <p class="mt-1 text-[11px] text-fog-500">{t(lang, 'config.generate.downloadSub')}</p>
             </div>
             <div class="rounded-xl border border-ink-700 bg-ink-850 p-4">
-              <p class="text-[11px] font-semibold uppercase tracking-wider text-fog-500">No disco</p>
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-fog-500">{t(lang, 'config.label.onDisk')}</p>
               <p class="mt-1 font-mono text-xl font-semibold text-fg">{fmt(diskMb)}</p>
-              <p class="mt-1 text-[11px] text-fog-500">instalado, aprox.</p>
+              <p class="mt-1 text-[11px] text-fog-500">{t(lang, 'config.generate.diskSub')}</p>
             </div>
           </div>
 
@@ -471,13 +498,13 @@
                       stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M3 8.5l3 3 7-7" />
                     </svg>
-                    Copiado
+                    {t(lang, 'config.profile.copied')}
                   {:else}
-                    Copiar
+                    {t(lang, 'config.profile.copy')}
                   {/if}
                 </button>
                 <button type="button" class="btn-ghost !px-2.5 !py-1 text-[11px]" onclick={downloadProfile}>
-                  Baixar
+                  {t(lang, 'config.profile.download')}
                 </button>
               </div>
             </div>
@@ -486,8 +513,7 @@
           </div>
 
           <p class="mt-4 rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2.5 text-xs leading-relaxed text-amber-400/90">
-            A instalação exige internet (Wi-Fi ou cabo) para baixar o desktop e os programas do
-            repositório da base. Sem rede, a ISO ainda entrega um sistema mínimo funcional.
+            {t(lang, 'config.generate.netNote')}
           </p>
         {/if}
       </div>
@@ -495,50 +521,49 @@
       <!-- Resumo persistente -->
       <aside class="border-t border-ink-700/70 bg-ink-950/40 p-5 sm:p-6 lg:border-t-0 lg:border-l">
         <div class="flex items-center justify-between">
-          <h3 class="text-[11px] font-semibold uppercase tracking-[0.16em] text-fog-500">Resumo</h3>
+          <h3 class="text-[11px] font-semibold uppercase tracking-[0.16em] text-fog-500">{t(lang, 'config.summary.title')}</h3>
           <span class="size-2 rounded-full" style={`background:${currentBase?.accent}`} aria-hidden="true"
           ></span>
         </div>
 
-        <p class="mt-3 truncate text-sm font-semibold text-fg">{name.trim() || 'MinhaDistro'}</p>
-        <p class="text-xs text-fog-500">hostname {slug(name)}</p>
+        <p class="mt-3 truncate text-sm font-semibold text-fg">{name.trim() || t(lang, 'config.name.default')}</p>
+        <p class="text-xs text-fog-500">{tf(lang, 'config.summary.hostname', { hostname: slug(name) })}</p>
 
         <div class="mt-5 h-2 flex overflow-hidden rounded-full bg-ink-800" aria-hidden="true">
           <span class="bg-brand-500" style={`width:${desktopShare}%`}></span>
           <span class="bg-mint-500" style={`width:${100 - desktopShare}%`}></span>
         </div>
         <div class="mt-2 flex justify-between text-[10px] text-fog-500">
-          <span><span class="mr-1 inline-block size-1.5 rounded-full bg-brand-500"></span>desktop</span>
-          <span><span class="mr-1 inline-block size-1.5 rounded-full bg-mint-500"></span>apps</span>
+          <span><span class="mr-1 inline-block size-1.5 rounded-full bg-brand-500"></span>{t(lang, 'config.legend.desktop')}</span>
+          <span><span class="mr-1 inline-block size-1.5 rounded-full bg-mint-500"></span>{t(lang, 'config.legend.apps')}</span>
         </div>
 
         <dl class="mt-5 space-y-2.5 text-sm" aria-live="polite">
           <div class="flex items-baseline justify-between gap-2">
-            <dt class="text-fog-400">ISO</dt>
+            <dt class="text-fog-400">{t(lang, 'config.summary.iso')}</dt>
             <dd class="font-mono text-fog-200">{fmt(isoMb)}</dd>
           </div>
           <div class="flex items-baseline justify-between gap-2">
-            <dt class="text-fog-400">Download</dt>
+            <dt class="text-fog-400">{t(lang, 'config.summary.download')}</dt>
             <dd class="font-mono text-brand-300">{fmt(downloadMb)}</dd>
           </div>
           <div class="flex items-baseline justify-between gap-2">
-            <dt class="text-fog-400">No disco</dt>
+            <dt class="text-fog-400">{t(lang, 'config.label.onDisk')}</dt>
             <dd class="font-mono text-fog-200">{fmt(diskMb)}</dd>
           </div>
           <div class="flex items-baseline justify-between gap-2">
-            <dt class="text-fog-400">Base</dt>
+            <dt class="text-fog-400">{t(lang, 'config.summary.base')}</dt>
             <dd class="text-fog-200">{currentBase?.label}</dd>
           </div>
           <div class="flex items-baseline justify-between gap-2">
-            <dt class="text-fog-400">Desktop</dt>
+            <dt class="text-fog-400">{t(lang, 'config.summary.desktop')}</dt>
             <dd class="truncate text-fog-200">{desktopItem?.label}</dd>
           </div>
         </dl>
 
         <div class="mt-5 rounded-lg border border-ink-700 bg-ink-900/70 p-3">
           <p class="text-[11px] leading-relaxed text-fog-500">
-            Estimativa baseada no catálogo: pacotes comprimidos no download, expandidos no disco.
-            Tempo típico de instalação: 8–20 min.
+            {t(lang, 'config.summary.note')}
           </p>
         </div>
       </aside>
@@ -555,17 +580,17 @@
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M10 3L5 8l5 5" />
         </svg>
-        Voltar
+        {t(lang, 'config.action.back')}
       </button>
 
       <div class="flex items-center gap-3">
-        <span class="hidden text-xs text-fog-500 sm:inline">passo {step} de {steps.length}</span>
+        <span class="hidden text-xs text-fog-500 sm:inline">{tf(lang, 'config.footer.stepOf', { step, total: steps.length })}</span>
         <button
           type="button"
           class="btn-primary"
           onclick={() => (step < steps.length ? (step += 1) : downloadProfile())}
         >
-          {step === steps.length ? 'Baixar profile.yaml' : 'Continuar'}
+          {step === steps.length ? t(lang, 'config.footer.download') : t(lang, 'config.footer.continue')}
           <svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 3l5 5-5 5" />

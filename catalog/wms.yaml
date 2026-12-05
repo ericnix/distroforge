@@ -1,20 +1,33 @@
 # Window managers (composição mínima, você monta o resto).
 # pkgs ausente para uma base = indisponível nessa base.
+# summary/note = fallback em PT-BR; *_i18n traduz para os idiomas do site.
 wms:
   - id: hyprland
     label: Hyprland
     icon: hyprland
     summary: "Compositor Wayland com animações e tiling dinâmico."
+    summary_i18n:
+      en: "Wayland compositor with animations and dynamic tiling."
+      es: "Compositor Wayland con animaciones y tiling dinámico."
+      zh: "带动画与动态平铺的 Wayland 合成器。"
     size: { ubuntu: 420, arch: 380 }
     pkgs:
       ubuntu: [hyprland, hyprpaper, waybar, wofi]
       arch: [hyprland, hyprpaper, waybar, wofi]
     note: "No Debian exige repositório unstable; no Ubuntu, PPA."
+    note_i18n:
+      en: "On Debian it needs the unstable repo; on Ubuntu, a PPA."
+      es: "En Debian requiere el repositorio unstable; en Ubuntu, un PPA."
+      zh: "在 Debian 上需要 unstable 仓库；在 Ubuntu 上需要 PPA。"
 
   - id: sway
     label: Sway
     icon: sway
     summary: "Tiling Wayland compatível com a configuração do i3."
+    summary_i18n:
+      en: "Wayland tiling compatible with your i3 config."
+      es: "Tiling Wayland compatible con la configuración de i3."
+      zh: "兼容 i3 配置的 Wayland 平铺窗口管理器。"
     size: { debian: 300, ubuntu: 310, arch: 260 }
     pkgs:
       debian: [sway, swaybg, waybar, foot]
@@ -25,6 +38,10 @@ wms:
     label: i3wm
     icon: i3
     summary: "Tiling X11 maduro, config em texto puro."
+    summary_i18n:
+      en: "Mature X11 tiling, config in plain text."
+      es: "Tiling X11 maduro, config en texto puro."
+      zh: "成熟的 X11 平铺窗口管理器，纯文本配置。"
     size: { debian: 250, ubuntu: 260, arch: 210 }
     pkgs:
       debian: [i3-wm, i3status, i3lock, dmenu, xterm]
@@ -35,6 +52,10 @@ wms:
     label: bspwm
     icon: bspwm
     summary: "Tiling binário, leve, controlado por scripts."
+    summary_i18n:
+      en: "Binary tiling, lightweight, driven by scripts."
+      es: "Tiling binario, ligero, controlado por scripts."
+      zh: "二进制平铺、轻量，由脚本驱动。"
     size: { debian: 200, ubuntu: 210, arch: 170 }
     pkgs:
       debian: [bspwm, sxhkd, polybar, rofi]
@@ -45,6 +66,10 @@ wms:
     label: Openbox
     icon: openbox
     summary: "Stacking minimalista, base de muitas distros leves."
+    summary_i18n:
+      en: "Minimalist stacking, the base of many light distros."
+      es: "Stacking minimalista, base de muchas distros ligeras."
+      zh: "极简堆叠窗口管理器，许多轻量发行版的基础。"
     size: { debian: 180, ubuntu: 190, arch: 150 }
     pkgs:
       debian: [openbox, obconf, tint2, lxappearance]

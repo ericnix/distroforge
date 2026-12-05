@@ -6,12 +6,18 @@
  * paint e não piscar); aqui só escolhemos o modo e sincronizamos o
  * aria-checked. `window.__setThemeMode` grava em localStorage e reaplica.
  */
+import { t, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
 ---
 
 <div
   id="theme-toggle"
   role="radiogroup"
-  aria-label="Tema da página"
+  aria-label={t(lang, 'theme.group.label')}
   class="flex items-center gap-0.5 rounded-lg border border-ink-600 bg-ink-850 p-0.5"
 >
   <button
@@ -19,8 +25,8 @@
     role="radio"
     data-mode="light"
     aria-checked="false"
-    aria-label="Tema claro"
-    title="Tema claro"
+    aria-label={t(lang, 'theme.mode.light')}
+    title={t(lang, 'theme.mode.light')}
     class="grid size-7 place-items-center rounded-md text-fog-400 transition-colors hover:text-fg"
   >
     <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.6"
@@ -35,8 +41,8 @@
     role="radio"
     data-mode="dark"
     aria-checked="false"
-    aria-label="Tema escuro"
-    title="Tema escuro"
+    aria-label={t(lang, 'theme.mode.dark')}
+    title={t(lang, 'theme.mode.dark')}
     class="grid size-7 place-items-center rounded-md text-fog-400 transition-colors hover:text-fg"
   >
     <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.6"
@@ -50,8 +56,8 @@
     role="radio"
     data-mode="system"
     aria-checked="false"
-    aria-label="Seguir o tema do sistema"
-    title="Seguir o tema do sistema"
+    aria-label={t(lang, 'theme.mode.system')}
+    title={t(lang, 'theme.mode.system')}
     class="grid size-7 place-items-center rounded-md text-fog-400 transition-colors hover:text-fg"
   >
     <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.6"

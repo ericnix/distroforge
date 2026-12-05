@@ -6,14 +6,16 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from ..i18n import t
+
 
 def launch_qemu(iso: Path) -> subprocess.Popen:
     """Sobe o QEMU com a ISO e um disco virtual de 20 GB."""
     qemu = shutil.which("qemu-system-x86_64")
     if qemu is None:
-        raise RuntimeError("qemu-system-x86_64 não encontrado; instale o QEMU")
+        raise RuntimeError(t("qemu.not_found", binary="qemu-system-x86_64"))
     if shutil.which("qemu-img") is None:
-        raise RuntimeError("qemu-img não encontrado; instale o QEMU")
+        raise RuntimeError(t("qemu.not_found", binary="qemu-img"))
 
     disk = Path.home() / ".cache" / "distroforge" / "vm" / "disk.qcow2"
     disk.parent.mkdir(parents=True, exist_ok=True)

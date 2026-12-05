@@ -24,7 +24,8 @@ offline_fallback: minimal
 
 def test_slugify_remove_acentos_e_espacos():
     assert slugify("Minha Distro Ágil") == "minha-distro-agil"
-    assert slugify("!!!") == "minhadistro"
+    # i18n: o fallback virou a chave em en.py ("mydistro")
+    assert slugify("!!!") == "mydistro"
 
 
 def test_perfil_no_formato_do_site():
@@ -70,12 +71,12 @@ def test_yaml_ida_e_volta():
 
 
 def test_base_invalida():
-    with pytest.raises(ProfileError, match="base 'gentoo' inválida"):
+    with pytest.raises(ProfileError, match="invalid base 'gentoo'"):
         Profile(base="gentoo", desktop="kde")
 
 
 def test_cor_invalida():
-    with pytest.raises(ProfileError, match="cor de branding"):
+    with pytest.raises(ProfileError, match="branding color"):
         Profile(base="debian", desktop="kde", color="azul")
 
 
@@ -88,5 +89,5 @@ def test_le_perfil_do_site_com_comentarios(tmp_path):
 
 
 def test_arquivo_inexistente():
-    with pytest.raises(ProfileError, match="perfil não encontrado"):
+    with pytest.raises(ProfileError, match="profile not found"):
         Profile.from_file("/tmp/nao-existe-distroforge.yaml")

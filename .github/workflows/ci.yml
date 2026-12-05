@@ -22,6 +22,10 @@ jobs:
         working-directory: site
         run: npm ci
 
+      - name: Internacionalização
+        working-directory: site
+        run: npm run check:i18n
+
       # `npm run build` roda o prebuild, que exporta catalog/*.yaml → JSON.
       - name: Build
         working-directory: site

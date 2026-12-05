@@ -15,6 +15,8 @@ from typing import Any
 
 import yaml
 
+from .i18n import t
+
 BASES = ("debian", "ubuntu", "arch", "fedora", "opensuse")
 ARCHES = ("amd64", "arm64")
 INSTALL_MODES = ("netinstall", "offline")
@@ -34,14 +36,16 @@ def slugify(text: str) -> str:
     ascii_text = normalized.encode("ascii", "ignore").decode("ascii")
     slug = re.sub(r"[^A-Za-z0-9]+", "-", ascii_text).strip("-").lower()
     slug = re.sub(r"-{2,}", "-", slug)
-    return slug[:63].strip("-") or "minhadistro"
+    # i18n: hostname de último recurso — localizado junto com o nome padrão
+    return slug[:63].strip("-") or t("profile.slug_fallback")
 
 
 @dataclass(slots=True)
 class Profile:
     """Descrição declarativa de uma distro."""
 
-    name: str = "MinhaDistro"
+    # i18n: re-resolver ao trocar idioma (default_factory roda na instanciação)
+    name: str = field(default_factory=lambda: t("profile.default_name"))
     version: str = "1.0"
     hostname: str = ""
     base: str = "debian"
@@ -57,7 +61,7 @@ class Profile:
     # ------------------------------------------------------------------ init
 
     def __post_init__(self) -> None:
-        self.name = str(self.name).strip() or "MinhaDistro"
+        self.name = str(self.name).strip() or t("profile.default_name")
         self.version = str(self.version).strip() or "1.0"
         self.hostname = slugify(self.hostname or self.name)
         self.base = str(self.base).strip().lower()
@@ -79,24 +83,35 @@ class Profile:
         problems: list[str] = []
 
         if self.base not in BASES:
-            problems.append(f"base '{self.base}' inválida (use: {', '.join(BASES)})")
+            problems.append(
+                t("profile.error.invalid_base", value=self.base, options=", ".join(BASES))
+            )
         if self.arch not in ARCHES:
-            problems.append(f"arch '{self.arch}' inválida (use: {', '.join(ARCHES)})")
+            problems.append(
+                t("profile.error.invalid_arch", value=self.arch, options=", ".join(ARCHES))
+            )
         if self.install_mode not in INSTALL_MODES:
             problems.append(
-                f"install_mode '{self.install_mode}' inválido (use: {', '.join(INSTALL_MODES)})"
+                t(
+                    "profile.error.invalid_install_mode",
+                    value=self.install_mode,
+                    options=", ".join(INSTALL_MODES),
+                )
             )
         if self.offline_fallback not in FALLBACKS:
             problems.append(
-                f"offline_fallback '{self.offline_fallback}' inválido "
-                f"(use: {', '.join(FALLBACKS)})"
+                t(
+                    "profile.error.invalid_fallback",
+                    value=self.offline_fallback,
+                    options=", ".join(FALLBACKS),
+                )
             )
         if not _COLOR_RE.match(self.color):
-            problems.append(f"cor de branding '{self.color}' inválida (esperado #rrggbb)")
+            problems.append(t("profile.error.invalid_color", value=self.color))
         if not _HOSTNAME_RE.match(self.hostname):
-            problems.append(f"hostname '{self.hostname}' inválido")
+            problems.append(t("profile.error.invalid_hostname", value=self.hostname))
         if not self.desktop:
-            problems.append("desktop não pode ser vazio")
+            problems.append(t("profile.error.empty_desktop"))
         if not self.iso_name.endswith(".iso"):
             self.iso_name = f"{self.iso_name}.iso"
 
@@ -108,21 +123,21 @@ class Profile:
     @classmethod
     def from_dict(cls, data: Any) -> Profile:
         if not isinstance(data, dict):
-            raise ProfileError("o perfil precisa ser um mapa YAML")
+            raise ProfileError(t("profile.error.not_a_map"))
 
         meta = data.get("meta") or {}
         branding = data.get("branding") or {}
         if not isinstance(meta, dict) or not isinstance(branding, dict):
-            raise ProfileError("'meta' e 'branding' precisam ser mapas")
+            raise ProfileError(t("profile.error.meta_branding_maps"))
 
         apps = data.get("apps_default", data.get("apps", []))
         if apps is None:
             apps = []
         if not isinstance(apps, list):
-            raise ProfileError("'apps_default' precisa ser uma lista")
+            raise ProfileError(t("profile.error.apps_not_a_list"))
 
         return cls(
-            name=meta.get("name", data.get("name", "MinhaDistro")),
+            name=meta.get("name", data.get("name", t("profile.default_name"))),
             version=meta.get("version", data.get("version", "1.0")),
             hostname=meta.get("hostname", ""),
             base=data.get("base", "debian"),
@@ -140,13 +155,13 @@ class Profile:
     def from_file(cls, path: str | Path) -> Profile:
         file = Path(path)
         if not file.is_file():
-            raise ProfileError(f"perfil não encontrado: {file}")
+            raise ProfileError(t("profile.error.not_found", file=file))
         try:
             data = yaml.safe_load(file.read_text(encoding="utf-8"))
         except yaml.YAMLError as error:
-            raise ProfileError(f"YAML inválido em {file}: {error}") from error
+            raise ProfileError(t("profile.error.invalid_yaml", file=file, error=error)) from error
         if data is None:
-            raise ProfileError(f"perfil vazio: {file}")
+            raise ProfileError(t("profile.error.empty", file=file))
         # Caminho relativo para mensagens de erro melhores
         return cls.from_dict(data)
 

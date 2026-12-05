@@ -10,6 +10,7 @@ from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..catalog import Catalog, CatalogError
+from ..i18n import LANGS, NATIVE_NAME, current_lang, set_lang, t
 from ..orchestrator import Orchestrator
 from ..profile import Profile, ProfileError, slugify
 from .build_worker import BuildWorker
@@ -31,12 +33,13 @@ from .pages import AppsPage, BasePage, BuildPage, DesktopPage, DetailsPage, Summ
 from .qemu import launch_qemu
 from .theme import ACCENT, MUTED, STYLESHEET
 
+# i18n: chaves — resolvidas com t() no momento da renderização (ver _go)
 STEPS = [
-    ("Base", "De onde a distro herda pacotes e atualizações."),
-    ("Desktop", "O ambiente gráfico que o usuário final vê."),
-    ("Programas", "Apps baixados do repositório na instalação."),
-    ("Personalizar", "Nome, versão e cor da sua distro."),
-    ("Construir", "Resumo, build em container e teste no QEMU."),
+    ("gui.steps.base", "gui.steps.base.desc"),
+    ("gui.steps.desktop", "gui.steps.desktop.desc"),
+    ("gui.steps.programs", "gui.steps.programs.desc"),
+    ("gui.steps.customize", "gui.steps.customize.desc"),
+    ("gui.steps.build", "gui.steps.build.desc"),
 ]
 
 
@@ -45,7 +48,8 @@ class GuiState:
     base: str = "debian"
     desktop: str = "kde"
     apps: set[str] = field(default_factory=set)
-    name: str = "Minha Distro"
+    # i18n: re-resolver ao trocar idioma (default_factory roda na instanciação)
+    name: str = field(default_factory=lambda: t("gui.state.default_name"))
     version: str = "1.0"
     color: str = ACCENT
 
@@ -58,15 +62,31 @@ class MainWindow(QMainWindow):
         self.state = GuiState(apps=set(catalog.default_apps("debian")))
         self.out_dir = out_dir or Path.cwd() / "out"
         self.worker: BuildWorker | None = None
+        self.lang_combo: QComboBox | None = None
 
         self.setWindowTitle("DistroForge")
         self.resize(1120, 760)
+        self._build_ui()
+
+    def _build_ui(self) -> None:
+        """(Re)constrói a interface no idioma atual.
+
+        Todo texto é montado aqui, então refazer é o que garante que nada
+        fica para trás na troca de idioma. `self.state` sobrevive às
+        páginas — elas leem dele ao construir (`BasePage` marca a base,
+        `DesktopPage` chama `load()` e marca o desktop, `AppsPage` filtra
+        por `state.apps`) — então o progresso do assistente se mantém.
+        """
+        previous = self.centralWidget()
+        index = self.stack.currentIndex() if getattr(self, "stack", None) else 0
 
         central = QWidget()
         root = QHBoxLayout(central)
         root.setContentsMargins(16, 16, 16, 16)
         root.setSpacing(14)
         self.setCentralWidget(central)
+        if previous is not None:
+            previous.deleteLater()
 
         root.addWidget(self._build_sidebar())
         root.addWidget(self._build_main(), 1)
@@ -74,7 +94,22 @@ class MainWindow(QMainWindow):
         root.addWidget(self.summary)
 
         self._refresh()
-        self._go(0)
+        self._go(index)
+
+    def _on_lang_changed(self, index: int) -> None:
+        """Troca o idioma e refaz a interface.
+
+        Ignorado durante o build: o worker emite sinais para widgets que
+        esta troca destruiria. O combo fica desabilitado enquanto roda, mas
+        a guarda cobre o caso de o sinal chegar na borda.
+        """
+        lang = LANGS[index]
+        if lang == current_lang():
+            return
+        if self.worker is not None and self.worker.isRunning():
+            return
+        set_lang(lang)
+        self._build_ui()
 
     # ------------------------------------------------------------- construção
 
@@ -86,30 +121,43 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(14, 16, 14, 16)
         layout.setSpacing(4)
 
-        brand = QLabel("DistroForge")
+        brand = QLabel("DistroForge")  # i18n: nome próprio — não traduzir
         font = QFont()
         font.setPointSize(13)
         font.setBold(True)
         brand.setFont(font)
         layout.addWidget(brand)
 
-        subtitle = QLabel("construtor de distros")
+        # i18n: re-resolver ao trocar idioma (itens montados só no __init__)
+        subtitle = QLabel(t("gui.sidebar.subtitle"))
         subtitle.setObjectName("tiny")
         layout.addWidget(subtitle)
         layout.addSpacing(12)
 
         self.steps = QListWidget()
         self.steps.setFocusPolicy(Qt.NoFocus)
-        for index, (name, _) in enumerate(STEPS, start=1):
-            item = QListWidgetItem(f"{index}. {name}")
+        for index, (name_key, _) in enumerate(STEPS, start=1):
+            item = QListWidgetItem(f"{index}. {t(name_key)}")
             item.setSizeHint(QSize(0, 34))
             self.steps.addItem(item)
         self.steps.currentRowChanged.connect(self._go)
         layout.addWidget(self.steps, 1)
 
-        note = QLabel("Fase 2 · GUI")
+        note = QLabel(t("gui.sidebar.phase"))
         note.setObjectName("tiny")
         layout.addWidget(note)
+
+        # Idioma: lista fixa na ordem de LANGS; o índice é o atual, setado
+        # ANTES de conectar para o setCurrentIndex não disparar a troca na
+        # reconstrução da interface.
+        layout.addSpacing(10)
+        self.lang_combo = QComboBox()
+        for lang in LANGS:
+            self.lang_combo.addItem(NATIVE_NAME[lang], lang)
+        self.lang_combo.setCurrentIndex(LANGS.index(current_lang()))
+        self.lang_combo.setToolTip(t("gui.lang.tooltip"))
+        self.lang_combo.currentIndexChanged.connect(self._on_lang_changed)
+        layout.addWidget(self.lang_combo)
         return side
 
     def _build_main(self) -> QWidget:
@@ -155,11 +203,12 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.stack, 1)
 
         footer = QHBoxLayout()
-        self.back_button = QPushButton("Voltar")
+        # i18n: re-resolver ao trocar idioma (o texto do próximo é refeito em _go)
+        self.back_button = QPushButton(t("gui.nav.back"))
         self.back_button.clicked.connect(lambda: self._go(self.stack.currentIndex() - 1))
         footer.addWidget(self.back_button)
         footer.addStretch(1)
-        self.next_button = QPushButton("Continuar")
+        self.next_button = QPushButton(t("gui.nav.next"))
         self.next_button.setObjectName("primary")
         self.next_button.clicked.connect(lambda: self._go(self.stack.currentIndex() + 1))
         footer.addWidget(self.next_button)
@@ -172,7 +221,7 @@ class MainWindow(QMainWindow):
     def current_profile(self) -> Profile:
         base = self.catalog.base(self.state.base)
         return Profile(
-            name=self.state.name.strip() or "MinhaDistro",
+            name=self.state.name.strip() or t("gui.state.fallback_name"),
             version=self.state.version.strip() or "1.0",
             base=base.id,
             variant=base.build_codename,
@@ -209,15 +258,16 @@ class MainWindow(QMainWindow):
             self.steps.blockSignals(False)
 
         self.stack.setCurrentIndex(index)
-        name, description = STEPS[index]
-        self.header.setText(name)
-        self.header_sub.setText(description)
+        # i18n: re-resolver ao trocar idioma (chamar _go de novo após set_lang)
+        name_key, description_key = STEPS[index]
+        self.header.setText(t(name_key))
+        self.header_sub.setText(t(description_key))
         self.back_button.setEnabled(index > 0)
         self.next_button.setVisible(index < len(STEPS) - 1)
         if index == len(STEPS) - 2:
-            self.next_button.setText("Ir para o build")
+            self.next_button.setText(t("gui.nav.go_to_build"))
         else:
-            self.next_button.setText("Continuar")
+            self.next_button.setText(t("gui.nav.next"))
         if index == len(STEPS) - 1:
             self._refresh()
 
@@ -228,7 +278,7 @@ class MainWindow(QMainWindow):
             profile = self.current_profile()
             self.orchestrator.plan(profile)
         except (CatalogError, ProfileError) as error:
-            QMessageBox.warning(self, "Perfil inválido", str(error))
+            QMessageBox.warning(self, t("gui.dialog.invalid_profile"), str(error))
             return
 
         if self.worker is not None and self.worker.isRunning():
@@ -237,6 +287,10 @@ class MainWindow(QMainWindow):
         self.build_page.log.clear()
         self.build_page.set_running(True)
         self.next_button.setEnabled(False)
+        # Não dá para trocar de idioma no meio do build: a troca refaz a
+        # interface e o worker emite para os widgets que seriam destruídos.
+        if self.lang_combo is not None:
+            self.lang_combo.setEnabled(False)
 
         self.worker = BuildWorker(self.orchestrator, profile, self.out_dir)
         self.worker.line.connect(self.build_page.append)
@@ -244,16 +298,22 @@ class MainWindow(QMainWindow):
         self.worker.failed.connect(self._build_failed)
         self.worker.start()
 
+    def _lang_combo_back(self) -> None:
+        if self.lang_combo is not None:
+            self.lang_combo.setEnabled(True)
+
     def _build_succeeded(self, iso: str) -> None:
         self.build_page.set_running(False)
         self.build_page.finished(Path(iso))
         self.next_button.setEnabled(True)
+        self._lang_combo_back()
 
     def _build_failed(self, message: str) -> None:
         self.build_page.set_running(False)
         self.build_page.failed(message)
         self.next_button.setEnabled(True)
-        QMessageBox.critical(self, "Build falhou", message)
+        self._lang_combo_back()
+        QMessageBox.critical(self, t("gui.dialog.build_failed"), message)
 
     def _test_qemu(self) -> None:
         iso = self.build_page.iso
@@ -262,7 +322,7 @@ class MainWindow(QMainWindow):
         try:
             launch_qemu(iso)
         except (RuntimeError, OSError) as error:
-            QMessageBox.critical(self, "QEMU", str(error))
+            QMessageBox.critical(self, "QEMU", str(error))  # i18n: nome próprio — não traduzir
 
     def _open_folder(self) -> None:
         iso = self.build_page.iso
@@ -279,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         catalog = Catalog.locate()
     except CatalogError as error:
-        QMessageBox.critical(None, "DistroForge", str(error))
+        QMessageBox.critical(None, "DistroForge", str(error))  # i18n: nome próprio — não traduzir
         return 1
 
     window = MainWindow(catalog)

@@ -1,5 +1,11 @@
 ---
 import catalog from '../data/catalog.json';
+import { HTML_LANG, t, tf, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
 
 const bases = catalog.bases.filter((base) => base.status === 'stable');
 
@@ -9,13 +15,38 @@ function pkgLabel(item: any, baseId: string): string | null {
   return list.length > 1 ? `${list[0]} +${list.length - 1}` : list[0];
 }
 
+// O `.replace('.', ',')` era vírgula decimal PT-BR; em EN o separador é o
+// ponto. Unidades (MB/GB) e o "—" não têm idioma.
 function fmtMb(mb: number | undefined): string {
   if (!mb) return '—';
-  return mb >= 1024 ? `${(mb / 1024).toFixed(1).replace('.', ',')} GB` : `${mb} MB`;
+  if (mb >= 1024) {
+    // O separador decimal é do idioma: 8,1 GB em pt-BR, 8.1 GB em en/es.
+    // Unidade fica em MB/GB — as siglas são as mesmas nos quatro idiomas.
+    const number = new Intl.NumberFormat(HTML_LANG[lang], {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(mb / 1024);
+    return `${number} GB`;
+  }
+  return `${mb} MB`;
 }
 
 const desktops = catalog.desktops;
 const wms = catalog.wms;
+
+type LocalizedItem = {
+  summary?: string;
+  summary_i18n?: Record<string, string>;
+};
+
+/**
+ * Descrição do catálogo no idioma atual: o mapa `summary_i18n` (en/es/zh) se
+ * existir, senão o `summary` base, que é o PT-BR. Sem `t()` porque o texto
+ * vem do catalog/*.yaml, não do dicionário de src/i18n.
+ */
+function localized(item: LocalizedItem): string {
+  return item.summary_i18n?.[lang] ?? item.summary ?? '';
+}
 
 const groups = catalog.categories.map((category) => ({
   ...category,
@@ -26,28 +57,27 @@ const groups = catalog.categories.map((category) => ({
 <section id="catalogo" class="page scroll-mt-24 py-20">
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div class="max-w-2xl">
-      <p class="eyebrow">Catálogo</p>
-      <h2 class="h2 mt-2">O mesmo desktop, cinco nomes.</h2>
+      <p class="eyebrow">{t(lang, 'catalog.eyebrow')}</p>
+      <h2 class="h2 mt-2">{t(lang, 'catalog.title')}</h2>
       <p class="muted mt-2 text-sm leading-relaxed">
-        O catálogo mapeia cada capacidade para o pacote certo em cada distro. É o ativo mais valioso
-        do projeto — e a única fonte de dados do app e deste site.
+        {t(lang, 'catalog.description')}
       </p>
     </div>
     <span class="chip">catalog/*.yaml → JSON</span>
   </div>
 
   <h3 class="mt-10 text-xs font-semibold uppercase tracking-[0.16em] text-fog-500">
-    Desktops completos
+    {t(lang, 'catalog.heading.desktops')}
   </h3>
   <div class="mt-3 overflow-x-auto rounded-xl border border-ink-700">
     <table class="w-full min-w-[44rem] border-collapse text-left text-sm">
       <thead>
         <tr class="border-b border-ink-700 bg-ink-850 text-[11px] uppercase tracking-wider text-fog-500">
-          <th scope="col" class="px-4 py-3 font-semibold">Desktop</th>
+          <th scope="col" class="px-4 py-3 font-semibold">{t(lang, 'catalog.th.desktop')}</th>
           {bases.map((base) => (
             <th scope="col" class="px-4 py-3 font-semibold">{base.label}</th>
           ))}
-          <th scope="col" class="px-4 py-3 text-right font-semibold">Download · Debian</th>
+          <th scope="col" class="px-4 py-3 text-right font-semibold">{t(lang, 'catalog.th.download')}</th>
         </tr>
       </thead>
       <tbody>
@@ -55,7 +85,7 @@ const groups = catalog.categories.map((category) => ({
           <tr class="border-b border-ink-800 last:border-0 hover:bg-ink-900/50">
             <td class="px-4 py-3">
               <span class="font-medium text-fg">{desktop.label}</span>
-              <span class="mt-0.5 block text-[11px] text-fog-500">{desktop.summary}</span>
+              <span class="mt-0.5 block text-[11px] text-fog-500">{localized(desktop)}</span>
             </td>
             {bases.map((base) => (
               <td class="px-4 py-3 font-mono text-[11px] text-fog-300">
@@ -72,7 +102,7 @@ const groups = catalog.categories.map((category) => ({
   </div>
 
   <h3 class="mt-10 text-xs font-semibold uppercase tracking-[0.16em] text-fog-500">
-    Window managers
+    {t(lang, 'catalog.heading.wms')}
   </h3>
   <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
     {wms.map((wm) => (
@@ -81,7 +111,7 @@ const groups = catalog.categories.map((category) => ({
           <span class="text-sm font-medium text-fg">{wm.label}</span>
           <span class="font-mono text-[10px] text-fog-500">{fmtMb(wm.size?.arch)}</span>
         </div>
-        <p class="mt-1 text-[11px] leading-relaxed text-fog-400">{wm.summary}</p>
+        <p class="mt-1 text-[11px] leading-relaxed text-fog-400">{localized(wm)}</p>
         <p class="mt-2 font-mono text-[10px] text-fog-500">
           {Object.keys(wm.pkgs ?? {}).join(' · ')}
         </p>
@@ -90,7 +120,7 @@ const groups = catalog.categories.map((category) => ({
   </div>
 
   <h3 class="mt-10 text-xs font-semibold uppercase tracking-[0.16em] text-fog-500">
-    Aplicativos ({catalog.apps.length})
+    {tf(lang, 'catalog.heading.apps', { count: catalog.apps.length })}
   </h3>
   <div class="mt-3 grid gap-4 md:grid-cols-2">
     {groups.map((group) => (
@@ -102,7 +132,7 @@ const groups = catalog.categories.map((category) => ({
               {app.label}
               {app.external && (
                 <span class="text-[9px] font-semibold uppercase tracking-wide text-amber-400">
-                  repo extra
+                  {t(lang, 'catalog.badge.extraRepo')}
                 </span>
               )}
             </li>
@@ -112,8 +142,7 @@ const groups = catalog.categories.map((category) => ({
     ))}
   </div>
 
-  <p class="mt-4 text-xs text-fog-500">
-    Pacotes por base e tamanhos ficam em <code class="kbd">catalog/desktops.yaml</code>,
-    <code class="kbd">wms.yaml</code> e <code class="kbd">apps.yaml</code>.
-  </p>
+  <!-- set:html porque a frase contém <code class="kbd"> — a marcação mora
+       no valor da chave. -->
+  <p class="mt-4 text-xs text-fog-500" set:html={t(lang, 'catalog.footer')} />
 </section>

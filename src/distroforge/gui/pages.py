@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..catalog import Catalog, CatalogError
+from ..i18n import current_lang, t
 from ..orchestrator import Orchestrator
 from ..profile import Profile, ProfileError, slugify
 from .theme import ACCENT
@@ -34,8 +35,12 @@ from .widgets import OptionCard, SectionTitle
 
 def fmt_mb(mb: int) -> str:
     if mb >= 1024:
-        return f"{mb / 1024:.1f} GB".replace(".", ",")
-    return f"{mb} MB"
+        value = f"{mb / 1024:.1f}"
+        # i18n: o separador decimal é localizado (pt/es usam vírgula)
+        if current_lang() in ("pt", "es"):
+            value = value.replace(".", ",")
+        return t("gui.units.gb", value=value)
+    return t("gui.units.mb", value=str(mb))
 
 
 def clear_layout(layout) -> None:
@@ -61,7 +66,8 @@ class BasePage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        hint = QLabel("A base define os pacotes, o builder e o instalador usados na ISO.")
+        # i18n: re-resolver ao trocar idioma (cards montados só no __init__)
+        hint = QLabel(t("gui.base.hint"))
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -72,9 +78,14 @@ class BasePage(QWidget):
             stable = base.is_stable
             card = OptionCard(
                 title=base.label,
-                description=base.summary,
-                badge="" if stable else "em breve",
-                meta=f"{base.release} · {base.pkg_manager} · ISO ≈ {fmt_mb(base.iso_size)}",
+                description=base.summary_for(current_lang()),
+                badge="" if stable else t("gui.base.soon"),
+                meta=t(
+                    "gui.base.meta",
+                    release=base.release,
+                    manager=base.pkg_manager,
+                    iso=fmt_mb(base.iso_size),
+                ),
                 enabled=stable,
             )
             if stable:
@@ -107,7 +118,8 @@ class DesktopPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(10)
 
-        hint = QLabel("Ambientes completos ou window managers — a lista muda conforme a base.")
+        # i18n: re-resolver ao trocar idioma (título do hint fixo no __init__)
+        hint = QLabel(t("gui.desktop.hint"))
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         outer.addWidget(hint)
@@ -135,9 +147,10 @@ class DesktopPage(QWidget):
             first = desktops[0].id if desktops else wms[0].id
             self.state.desktop = first
 
-        self.body.addWidget(self._group("Ambiente gráfico completo", desktops, base_id, 2))
+        # i18n: re-resolver ao trocar idioma (chamar load() de novo após set_lang)
+        self.body.addWidget(self._group(t("gui.desktop.group_full"), desktops, base_id, 2))
         if wms:
-            self.body.addWidget(self._group("Window managers (você monta o resto)", wms, base_id, 2))
+            self.body.addWidget(self._group(t("gui.desktop.group_wm"), wms, base_id, 2))
         self.body.addStretch(1)
 
     def _group(self, title: str, items, base_id: str, columns: int) -> QFrame:
@@ -153,8 +166,9 @@ class DesktopPage(QWidget):
         for index, item in enumerate(items):
             card = OptionCard(
                 title=item.label,
-                description=item.summary,
-                meta=f"{fmt_mb(item.size_for(base_id))}" + (f" · {item.note}" if item.note else ""),
+                description=item.summary_for(current_lang()),
+                meta=f"{fmt_mb(item.size_for(base_id))}"
+                + (f" · {item.note_for(current_lang())}" if item.note else ""),
             )
             card.selected.connect(lambda item_id=item.id: self._pick(item_id))
             self.cards[item.id] = card
@@ -190,11 +204,12 @@ class AppsPage(QWidget):
         self.counter.setObjectName("muted")
         toolbar.addWidget(self.counter, 1)
 
-        recommended = QPushButton("Recomendados")
+        # i18n: re-resolver ao trocar idioma (botões fixos no __init__)
+        recommended = QPushButton(t("gui.apps.recommended"))
         recommended.clicked.connect(self._select_recommended)
         toolbar.addWidget(recommended)
 
-        clear = QPushButton("Limpar")
+        clear = QPushButton(t("gui.apps.clear"))
         clear.clicked.connect(self._clear)
         toolbar.addWidget(clear)
         outer.addLayout(toolbar)
@@ -228,6 +243,7 @@ class AppsPage(QWidget):
             layout = QVBoxLayout(frame)
             layout.setContentsMargins(12, 10, 12, 10)
             layout.setSpacing(6)
+            # i18n: rótulo de categoria vem do catálogo (dados, não traduzir)
             layout.addWidget(SectionTitle(str(category.get("label", ""))))
 
             grid = QGridLayout()
@@ -283,7 +299,8 @@ class AppsPage(QWidget):
         self._update_counter()
 
     def _update_counter(self) -> None:
-        self.counter.setText(f"{len(self.state.apps)} selecionados")
+        # i18n: re-resolver ao trocar idioma
+        self.counter.setText(t("gui.apps.count", count=len(self.state.apps)))
 
 
 class DetailsPage(QWidget):
@@ -303,15 +320,16 @@ class DetailsPage(QWidget):
         form.setContentsMargins(16, 16, 16, 16)
         form.setSpacing(12)
 
+        # i18n: re-resolver ao trocar idioma (rótulos fixos no __init__)
         self.name = QLineEdit(state.name)
         self.name.setMaxLength(32)
         self.name.textChanged.connect(self._update_name)
-        form.addRow("Nome da distro", self.name)
+        form.addRow(t("gui.details.name"), self.name)
 
         self.version = QLineEdit(state.version)
         self.version.setMaxLength(16)
         self.version.textChanged.connect(self._update_version)
-        form.addRow("Versão", self.version)
+        form.addRow(t("gui.details.version"), self.version)
 
         color_row = QHBoxLayout()
         self.color_button = QPushButton()
@@ -324,7 +342,7 @@ class DetailsPage(QWidget):
         color_row.addStretch(1)
         color_widget = QWidget()
         color_widget.setLayout(color_row)
-        form.addRow("Cor de destaque", color_widget)
+        form.addRow(t("gui.details.color"), color_widget)
 
         self.preview = QLabel()
         self.preview.setObjectName("muted")
@@ -348,7 +366,7 @@ class DetailsPage(QWidget):
         self.changed.emit()
 
     def _pick_color(self) -> None:
-        color = QColorDialog.getColor(QColor(self.state.color), self, "Cor de destaque")
+        color = QColorDialog.getColor(QColor(self.state.color), self, t("gui.details.color"))
         if color.isValid():
             self.state.color = color.name()
             self._refresh_color()
@@ -362,9 +380,10 @@ class DetailsPage(QWidget):
         self.color_label.setText(self.state.color)
 
     def _update_preview(self) -> None:
-        hostname = slugify(self.state.name or "minhadistro")
+        # i18n: re-resolver ao trocar idioma
+        hostname = slugify(self.state.name or t("gui.state.fallback_name"))
         iso = f"{hostname}-{self.state.version or '1.0'}-amd64.iso"
-        self.preview.setText(f"hostname: {hostname}\nISO: {iso}")
+        self.preview.setText(t("gui.details.preview", hostname=hostname, iso=iso))
 
 
 class SummaryPanel(QFrame):
@@ -377,7 +396,8 @@ class SummaryPanel(QFrame):
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(10)
 
-        title = QLabel("RESUMO")
+        # i18n: re-resolver ao trocar idioma (rótulos fixos no __init__)
+        title = QLabel(t("gui.summary.title"))
         title.setObjectName("eyebrow")
         layout.addWidget(title)
 
@@ -393,12 +413,12 @@ class SummaryPanel(QFrame):
         layout.addSpacing(6)
         self.rows: dict[str, QLabel] = {}
         for key, label in (
-            ("iso", "ISO"),
-            ("download", "Download"),
-            ("disk", "No disco"),
-            ("base", "Base"),
-            ("desktop", "Desktop"),
-            ("apps", "Apps"),
+            ("iso", t("gui.summary.iso")),
+            ("download", t("gui.summary.download")),
+            ("disk", t("gui.summary.disk")),
+            ("base", t("gui.summary.base")),
+            ("desktop", t("gui.summary.desktop")),
+            ("apps", t("gui.summary.apps")),
         ):
             row = QHBoxLayout()
             name = QLabel(label)
@@ -417,8 +437,9 @@ class SummaryPanel(QFrame):
         layout.addStretch(1)
 
     def set_resolution(self, resolution, profile) -> None:
+        # i18n: re-resolver ao trocar idioma
         self.name_label.setText(profile.product_name)
-        self.hostname_label.setText(f"hostname: {profile.hostname}")
+        self.hostname_label.setText(t("gui.summary.hostname", hostname=profile.hostname))
         self.rows["iso"].setText(fmt_mb(resolution.iso_mb))
         self.rows["download"].setText(fmt_mb(resolution.download_mb))
         self.rows["disk"].setText(fmt_mb(resolution.disk_mb))
@@ -445,11 +466,12 @@ class BuildPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        self.title = QLabel("Pronto para construir")
+        # i18n: re-resolver ao trocar idioma (rótulos fixos no __init__)
+        self.title = QLabel(t("gui.build.ready"))
         self.title.setObjectName("h2")
         layout.addWidget(self.title)
 
-        self.status = QLabel("Revise o resumo e clique em Construir ISO.")
+        self.status = QLabel(t("gui.build.review_hint"))
         self.status.setObjectName("muted")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -457,7 +479,11 @@ class BuildPage(QWidget):
         numbers = QHBoxLayout()
         numbers.setSpacing(10)
         self.metrics: dict[str, QLabel] = {}
-        for key, label in (("iso", "ISO"), ("download", "Download"), ("disk", "No disco")):
+        for key, label in (
+            ("iso", t("gui.summary.iso")),
+            ("download", t("gui.summary.download")),
+            ("disk", t("gui.summary.disk")),
+        ):
             frame = QFrame()
             frame.setObjectName("card")
             box = QVBoxLayout(frame)
@@ -481,21 +507,21 @@ class BuildPage(QWidget):
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
-        self.log.setPlaceholderText("O log do build aparece aqui.")
+        self.log.setPlaceholderText(t("gui.build.log_placeholder"))
         self.log.setMinimumHeight(180)
         layout.addWidget(self.log, 1)
 
         buttons = QHBoxLayout()
-        self.build_button = QPushButton("Construir ISO")
+        self.build_button = QPushButton(t("gui.build.button"))
         self.build_button.setObjectName("primary")
         self.build_button.clicked.connect(self.build_requested.emit)
         buttons.addWidget(self.build_button)
 
-        self.qemu_button = QPushButton("Testar no QEMU")
+        self.qemu_button = QPushButton(t("gui.build.qemu_button"))
         self.qemu_button.setEnabled(False)
         buttons.addWidget(self.qemu_button)
 
-        self.open_button = QPushButton("Abrir pasta")
+        self.open_button = QPushButton(t("gui.build.open_button"))
         self.open_button.setEnabled(False)
         buttons.addWidget(self.open_button)
         buttons.addStretch(1)
@@ -511,8 +537,9 @@ class BuildPage(QWidget):
         self.progress.setVisible(running)
         if running:
             self.progress.setRange(0, 0)
-            self.title.setText("Construindo…")
-            self.status.setText("O build roda em container. Isso leva alguns minutos.")
+            # i18n: re-resolver ao trocar idioma
+            self.title.setText(t("gui.build.running_title"))
+            self.status.setText(t("gui.build.running_status"))
             self.status.setObjectName("muted")
         else:
             self.progress.setRange(0, 1)
@@ -525,7 +552,8 @@ class BuildPage(QWidget):
 
     def finished(self, iso: Path) -> None:
         self.iso = iso
-        self.title.setText("ISO pronta")
+        # i18n: re-resolver ao trocar idioma
+        self.title.setText(t("gui.build.done_title"))
         self.status.setText(str(iso))
         self.status.setObjectName("success")
         self.qemu_button.setEnabled(True)
@@ -533,6 +561,7 @@ class BuildPage(QWidget):
         self.iso_ready.emit(str(iso))
 
     def failed(self, message: str) -> None:
-        self.title.setText("Build falhou")
+        # i18n: re-resolver ao trocar idioma
+        self.title.setText(t("gui.build.failed_title"))
         self.status.setText(message)
         self.status.setObjectName("error")

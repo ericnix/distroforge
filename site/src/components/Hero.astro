@@ -1,11 +1,17 @@
 ---
 import { SITE } from '../config';
+import { t, type Lang } from '../i18n';
 import catalog from '../data/catalog.json';
 
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
 const highlights = [
-  'Netinstall: baixa só o desktop e os apps que você escolher',
-  'Calamares no Debian/Ubuntu/Arch e Agama no openSUSE, com catálogo próprio',
-  'O sistema instalado atualiza pelos repositórios da base',
+  t(lang, 'hero.highlight.netinstall'),
+  t(lang, 'hero.highlight.installer'),
+  t(lang, 'hero.highlight.updates'),
 ];
 
 // Derivados do catálogo (fonte única de verdade) para não desatualizarem
@@ -26,40 +32,39 @@ const stableBases = catalog.bases.filter((base) => base.status === 'stable').len
       </div>
 
       <h1 class="mt-5 text-[2.6rem] leading-[1.05] font-extrabold tracking-tight text-fg sm:text-5xl lg:text-[3.5rem]">
-        Monte sua<br />
+        {t(lang, 'hero.title.pre')}<br />
         <span class="bg-gradient-to-r from-brand-300 via-brand-400 to-mint-400 bg-clip-text text-transparent">
-          distro Linux
+          {t(lang, 'hero.title.accent')}
         </span>
         <br />
-        em minutos.
+        {t(lang, 'hero.title.post')}
       </h1>
 
       <p class="mt-5 max-w-lg text-[15px] leading-relaxed text-fog-400">
-        Um construtor com interface gráfica: escolha a base, o desktop e os programas, e gere uma ISO
-        netinstall com instalador. O usuário final ainda troca o que quiser na hora de instalar.
+        {t(lang, 'hero.description')}
       </p>
 
       <div class="mt-7 flex flex-wrap items-center gap-3">
         <a href="#montar" class="btn-primary">
-          Montar agora
+          {t(lang, 'hero.cta.build')}
           <svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 8h9M8 4l4 4-4 4" />
           </svg>
         </a>
-        <a href="#instalador" class="btn-ghost">Ver o instalador</a>
+        <a href="#instalador" class="btn-ghost">{t(lang, 'hero.cta.installer')}</a>
         <a
           href={SITE.appImage}
           class="btn-ghost"
           target="_blank"
           rel="noopener noreferrer"
-          title="Assistente de 5 passos que constrói a ISO em container — não precisa de Python nem de clonar o repositório"
+          title={t(lang, 'hero.cta.download.title')}
         >
           <svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M8 2v8M4.5 7L8 10.5 11.5 7M2.5 13.5h11" />
           </svg>
-          Baixar GUI
+          {t(lang, 'hero.cta.download')}
           <span class="font-normal text-fog-500">AppImage · {SITE.appImageSize}</span>
         </a>
       </div>
@@ -90,20 +95,20 @@ const stableBases = catalog.bases.filter((base) => base.status === 'stable').len
         </div>
         <div class="thin-scroll overflow-x-auto p-4 font-mono text-[12px] leading-[1.9]">
           <p><span class="text-mint-400">$</span> <span class="text-fog-200">distroforge init</span> <span class="text-brand-300">minhadistro</span></p>
-          <p class="text-fog-500">✓ perfil criado · base debian 13 (trixie)</p>
+          <p class="text-fog-500">{t(lang, 'hero.terminal.profileCreated')}</p>
           <p class="mt-2"><span class="text-mint-400">$</span> <span class="text-fog-200">distroforge build</span> <span class="text-brand-300">profile.yaml</span></p>
           <p class="text-fog-400"><span class="text-fog-600">→</span> builder    <span class="text-fog-200">live-build</span></p>
           <p class="text-fog-400"><span class="text-fog-600">→</span> installer  <span class="text-fog-200">calamares</span></p>
           <p class="text-fog-400"><span class="text-fog-600">→</span> desktop    <span class="text-fog-200">kde</span> <span class="text-fog-600">+ 7 apps</span></p>
           <p class="text-fog-400"><span class="text-fog-600">→</span> container  <span class="text-fog-200">podman (privileged)</span></p>
-          <p class="mt-2 text-fog-500">→ gerando squashfs…</p>
+          <p class="mt-2 text-fog-500">{t(lang, 'hero.terminal.squashfs')}</p>
           <p class="text-mint-400">✓ out/minhadistro-1.0-amd64.iso <span class="text-fog-300">810 MB</span></p>
           <p class="text-fog-600">  sha256 4f9c…2a · 11m42s</p>
         </div>
       </div>
 
       <div class="absolute -right-2 -bottom-4 hidden rounded-lg border border-ink-600 bg-ink-900 px-3 py-2 shadow-lg sm:block">
-        <p class="text-[9px] font-semibold uppercase tracking-wider text-fog-500">ISO final</p>
+        <p class="text-[9px] font-semibold uppercase tracking-wider text-fog-500">{t(lang, 'hero.download.badge')}</p>
         <p class="font-mono text-sm font-semibold text-fg">≈ 800 MB</p>
       </div>
     </div>
@@ -111,10 +116,10 @@ const stableBases = catalog.bases.filter((base) => base.status === 'stable').len
 
   <dl class="mt-14 grid grid-cols-2 gap-3 border-t border-ink-800 pt-8 sm:grid-cols-4">
     {[
-      [String(stableBases), 'bases suportadas'],
-      [String(catalog.apps.length), 'apps no catálogo'],
-      ['~800 MB', 'por ISO'],
-      ['GPL-3', 'licença'],
+      [String(stableBases), t(lang, 'hero.stat.bases')],
+      [String(catalog.apps.length), t(lang, 'hero.stat.apps')],
+      ['~800 MB', t(lang, 'hero.stat.perIso')],
+      ['GPL-3', t(lang, 'hero.stat.license')],
     ].map(([value, label]) => (
       <div>
         <dt class="text-[10px] font-semibold uppercase tracking-[0.16em] text-fog-500">{label}</dt>

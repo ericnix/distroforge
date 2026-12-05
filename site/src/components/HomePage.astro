@@ -1,0 +1,55 @@
+---
+/**
+ * Página inicial, parametrizada pelo idioma.
+ *
+ * Existe como componente (e não inline nas páginas) porque o mesmo layout é
+ * renderizado quatro vezes — `/` em inglês e `/es/`, `/pt/`, `/zh/` — e
+ * duplicar o markup em cada rota garantiria que as duas versões divergissem
+ * no primeiro ajuste de classe.
+ */
+import Hero from './Hero.astro';
+import HowItWorks from './HowItWorks.astro';
+import BackendMatrix from './BackendMatrix.astro';
+import CatalogTable from './CatalogTable.astro';
+import Roadmap from './Roadmap.astro';
+import Faq from './Faq.astro';
+import Configurator from './Configurator.svelte';
+import InstallerMock from './InstallerMock.svelte';
+import Base from '../layouts/Base.astro';
+import { SITE } from '../config';
+import { t, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+---
+
+<Base lang={lang} title={t(lang, 'meta.home.title')} description={t(lang, 'meta.home.description')}>
+  <Hero lang={lang} />
+  <Configurator lang={lang} client:load />
+  <InstallerMock lang={lang} client:visible />
+  <HowItWorks lang={lang} />
+  <BackendMatrix lang={lang} />
+  <CatalogTable lang={lang} />
+  <Roadmap lang={lang} />
+  <Faq lang={lang} />
+
+  <section class="page py-16">
+    <div class="card relative overflow-hidden p-8 text-center sm:p-12">
+      <div
+        class="pointer-events-none absolute inset-0 bg-[radial-gradient(36rem_18rem_at_50%_0%,rgb(79_142_247/0.16),transparent_70%)]"
+        aria-hidden="true"
+      ></div>
+      <p class="eyebrow relative">{t(lang, 'cta.eyebrow')}</p>
+      <h2 class="h2 relative mt-2">{t(lang, 'cta.title')}</h2>
+      <p class="muted relative mx-auto mt-2 max-w-lg text-sm leading-relaxed" set:html={t(lang, 'cta.body')} />
+      <div class="relative mt-6 flex flex-wrap items-center justify-center gap-3">
+        <a href="#montar" class="btn-primary">{t(lang, 'cta.primary')}</a>
+        <a href={SITE.repo} class="btn-ghost" target="_blank" rel="noopener noreferrer">
+          {t(lang, 'cta.code')}
+        </a>
+      </div>
+    </div>
+  </section>
+</Base>
