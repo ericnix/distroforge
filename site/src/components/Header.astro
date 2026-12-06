@@ -45,38 +45,31 @@ const links = [
     <div class="flex items-center gap-2">
       <a href="#montar" class="btn-primary !px-3 !py-2 text-[13px] md:hidden">{t(lang, 'header.nav.build')}</a>
 
-      <!-- Idioma: cada opção leva para a rota daquele idioma (/, /es/, /pt/, /zh/). -->
-      <details class="group relative">
-        <summary
-          class="btn-ghost !px-2.5 !py-2 cursor-pointer list-none text-[13px]"
-          aria-label={tf(lang, 'header.lang.current', { name: NATIVE_NAME[lang] })}
-          title={t(lang, 'header.lang.label')}
-        >
-          {lang.toUpperCase()}
-          <svg viewBox="0 0 16 16" class="size-3 opacity-60" fill="none" stroke="currentColor"
-            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 6l4 4 4-4" />
-          </svg>
-        </summary>
-        <ul
-          class="absolute right-0 top-full z-50 mt-2 w-40 overflow-hidden rounded-lg border border-ink-600 bg-ink-850 py-1 shadow-xl"
-        >
-          {LANGS.map((option) => (
-            <li>
-              <a
-                href={pathFor(option)}
-                aria-current={option === lang ? 'page' : undefined}
-                class={`flex items-center justify-between px-3 py-2 text-sm transition-colors hover:bg-ink-800 ${
-                  option === lang ? 'text-fg' : 'text-fog-400'
-                }`}
-              >
-                {NATIVE_NAME[option]}
-                <span class="font-mono text-[11px] text-fog-500">{option.toUpperCase()}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </details>
+      <!-- Idioma: um botão por idioma, sem menu — um clique já navega para
+           a rota (/, /es/, /pt/, /zh/). O nome nativo vai no title, porque
+           o rótulo visível é a sigla (cabe no header e é o padrão de
+           seletor de idioma). -->
+      <div
+        role="group"
+        aria-label={t(lang, 'header.lang.label')}
+        class="flex items-center gap-0.5 rounded-lg border border-ink-600 bg-ink-850 p-0.5"
+      >
+        {LANGS.map((option) => (
+          <a
+            href={pathFor(option)}
+            aria-current={option === lang ? 'page' : undefined}
+            aria-label={NATIVE_NAME[option]}
+            title={NATIVE_NAME[option]}
+            class={`grid h-7 min-w-8 place-items-center rounded-md px-1.5 font-mono text-[11px] font-semibold transition-colors ${
+              option === lang
+                ? 'bg-ink-700 text-fg shadow-sm'
+                : 'text-fog-400 hover:bg-ink-800 hover:text-fg'
+            }`}
+          >
+            {option.toUpperCase()}
+          </a>
+        ))}
+      </div>
 
       <ThemeToggle lang={lang} />
       <a
