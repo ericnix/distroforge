@@ -154,6 +154,10 @@ subdomínio `pages.dev`).
    | Build output directory | `dist` |
    | Node version | `22` (variável `NODE_VERSION=22`) |
 
+   O `engines.node` do `site/package.json` já pede `>=22` — é o que faz o
+   Pages respeitar a versão mesmo sem a variável, já que o Astro 5 recusa
+   node fora de `18.20.8 || ^20.3.0 || >=22`.
+
 4. Deploy. Cada push na `main` gera um deploy de produção; PRs geram previews.
 
 O `prebuild` cuida da exportação do catálogo, então não existe passo extra de Python.

@@ -5,6 +5,9 @@
   "version": "1.0.0",
   "license": "GPL-3.0-or-later",
   "description": "Site interativo do DistroForge — construtor de distros Linux com GUI",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "catalog": "node scripts/export_catalog.mjs",
     "check:i18n": "node --experimental-strip-types scripts/check-i18n.mjs",
