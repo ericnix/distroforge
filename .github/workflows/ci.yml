@@ -61,7 +61,12 @@ jobs:
   # `if:`; o contexto `env` é.
   deploy:
     needs: site
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # workflow_dispatch entra de propósito: permite testar o deploy sem
+    # precisar de um push (o gh workflow run ci não satisfaz `push`, e o
+    # job seria skipped — era exatamente o que acontecia).
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
