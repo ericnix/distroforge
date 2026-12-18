@@ -1,7 +1,8 @@
 """Fase 5 — openSUSE: builder `kiwi` (remaster da ISO do Agama) + `agama`.
 
-Cobre o contrato dos dois adapters, o perfil JSON que eles geram e o
-passo de remaster. A validação do perfil contra o schema oficial do Agama
+Cobre o contrato dos dois adapters, o perfil JSON que eles geram, o
+passo de remaster e o `offline_fallback` (qual ISO base entra no build).
+A validação do perfil contra o schema oficial do Agama
 não cabe aqui (exige o binário `agama` em um container openSUSE) — ela é
 feita em `docs/FASE5.md`; o que garantimos aqui é a forma e o mapeamento.
 """
@@ -195,6 +196,34 @@ def test_build_sh_injeta_profile_e_live_options(tmp_path, orchestrator, opensuse
     assert "grep -q 'set live_options='" not in script
 
 
+def test_build_sh_trata_efi_hidden_da_iso_offline(tmp_path, orchestrator, opensuse_profile):
+    """A ISO offline do TW guarda a imagem EFI do El Torito como partição
+    GPT escondida antes da área de dados — o `-boot_image any replay`
+    não a reabilita e a ISO sairia sem boot UEFI (só BIOS). O build.sh
+    precisa detectar isso e refaz a ISO materializando a ESP com dd e
+    marcando-a com efi_path. Bug real: a primeira ISO offline gerada
+    bootei só em BIOS ("No bootable option" no UEFI)."""
+    generated = orchestrator.generate(opensuse_profile, tmp_path)
+    script = (_root(generated) / "build.sh").read_text(encoding="utf-8")
+
+    # o caminho normal continua sendo o replay
+    assert "-boot_image any replay" in script
+    # detecta a ausência da imagem UEFI no relatório da ISO gerada
+    assert 'if [[ "$EL_TORITO" != *UEFI* ]]' in script
+    # materializa a ESP: LBA do El Torito (blocos de 2048) -> setores de 512
+    assert "skip=$((EFI_LBA * 4))" in script
+    assert "count=\"$EFI_LDSIZ\"" in script
+    # e refaz com efi_path apontando pra ela — sem loop device
+    assert "-boot_image any efi_path=/boot/x86_64/loader/efiboot.img" in script
+    assert "losetup" not in script and "mkefiboot" not in script
+    # o SORRY 32 "Cannot enable EL Torito boot image" é o caso conhecido
+    # e não pode derrubar o build; qualquer outro erro sim
+    assert "Cannot enable EL Torito boot image" in script
+    assert "falha_grave" in script
+    # guard final: a ISO precisa das duas entradas El Torito
+    assert 'if [[ "$EL_TORITO" != *BIOS* || "$EL_TORITO" != *UEFI* ]]' in script
+
+
 def test_kiwi_dry_run_nao_exige_runtime_e_usa_cache(
     tmp_path, orchestrator: Orchestrator, opensuse_profile: Profile
 ):
@@ -224,6 +253,89 @@ def test_kiwi_falha_se_o_installer_nao_escreveu_o_perfil(tmp_path, opensuse_prof
 
     with pytest.raises(FileNotFoundError, match="autoinst.json"):
         builder.prepare(opensuse_profile, resolution, catalog, tmp_path, tmp_path / "overlay")
+
+
+# ---------------------------------------------------------- offline_fallback
+
+
+def test_fallback_minimal_troca_a_iso_base_para_a_offline(
+    tmp_path, orchestrator: Orchestrator, opensuse_profile: Profile
+):
+    """`minimal` (default) → ISO do Tumbleweed offline installer.
+
+    O Agama não tem `skip_if_no_internet`: sem um repositório no medium o
+    install falharia no meio. A ISO offline traz o repositório do produto
+    em `/install` (4.469 pacotes), que o Agama acha sozinho — aí sim sem
+    rede a instalação não aborta. A netinstall (que é o default anterior)
+    não tem `/install`.
+    """
+    from distroforge.builders.kiwi import OFFLINE_ISO_URL
+
+    generated = orchestrator.generate(opensuse_profile, tmp_path)
+    script = (_root(generated) / "build.sh").read_text(encoding="utf-8")
+
+    assert OFFLINE_ISO_URL in script
+    assert 'BASE_ISO="/cache/TW-offline-installer.iso"' in script
+    # a ISO netinstall não pode entrar num build que promete fallback
+    assert "agama-installer.x86_64-openSUSE.iso" not in script
+
+
+def test_fallback_none_continua_na_iso_netinstall(
+    tmp_path, orchestrator: Orchestrator, opensuse_profile: Profile
+):
+    """`none` mantém o contrato: sem rede o install falha com erro visível
+    — para isso o build continua na ISO netinstall, sem `/install`."""
+    import dataclasses
+
+    from distroforge.builders.kiwi import BASE_ISO_URL
+
+    strict = dataclasses.replace(opensuse_profile, offline_fallback="none")
+    generated = orchestrator.generate(strict, tmp_path)
+    script = (_root(generated) / "build.sh").read_text(encoding="utf-8")
+
+    assert BASE_ISO_URL in script
+    assert 'BASE_ISO="/cache/agama-installer.iso"' in script
+    assert "TW-offline-installer" not in script
+
+
+def test_as_isos_tem_cache_distinto():
+    """O cache é reuso entre builds: se as duas ISOs caíssem no mesmo
+    arquivo, trocar o offline_fallback reaproveitaria a ISO errada (o
+    build `minimal` sairia sem `/install` e falharia sem rede)."""
+    from distroforge.builders.kiwi import BASE_ISO_URL, OFFLINE_ISO_URL, _ISO_CACHE
+
+    assert _ISO_CACHE[BASE_ISO_URL] != _ISO_CACHE[OFFLINE_ISO_URL]
+
+
+def test_plano_avisa_a_escolha_da_iso_offline(
+    orchestrator: Orchestrator, opensuse_profile: Profile
+):
+    """O cache do medium é um subconjunto (chromium, mpv, htop… não estão
+    lá), então o `plan` avisa o que `minimal` significa nesta base."""
+    plan = orchestrator.plan(opensuse_profile)
+
+    assert any("offline_fallback=minimal" in w for w in plan.warnings)
+
+
+def test_plano_nao_avisa_quando_o_fallback_e_none(
+    orchestrator: Orchestrator, opensuse_profile: Profile
+):
+    import dataclasses
+
+    strict = dataclasses.replace(opensuse_profile, offline_fallback="none")
+    plan = orchestrator.plan(strict)
+
+    assert not any("offline_fallback=minimal" in w for w in plan.warnings)
+
+
+def test_o_aviso_da_iso_offline_e_so_do_opensuse(orchestrator: Orchestrator):
+    debian = Profile(
+        name="PoC", base="debian", variant="trixie",
+        desktop="kde", apps=["firefox"],
+    )
+    plan = orchestrator.plan(debian)
+
+    assert not any("offline_fallback=minimal" in w for w in plan.warnings)
 
 
 def test_opensuse_ficou_estavel_depois_do_e2e():

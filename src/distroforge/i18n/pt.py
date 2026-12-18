@@ -172,6 +172,7 @@ STRINGS: dict[str, str] = {
     "orchestrator.warn.offline": "install_mode=offline ainda não implementado; o build gerado é netinstall",
     "orchestrator.warn.arch_untested": "arquitetura '{arch}' não foi validada (só amd64)",
     "orchestrator.warn.ubuntu_poc": "build de Ubuntu a partir de container Debian ainda não validado no PoC",
+    "orchestrator.warn.opensuse_offline_iso": "openSUSE: offline_fallback=minimal usa a ISO offline do Tumbleweed (~4,5 GiB); sem rede só instalam os pacotes embutidos no cache do medium",
     "orchestrator.warn.wm": "'{desktop}' é window manager; a sessão live ainda sobe openbox apenas para o instalador",
     "orchestrator.warn.external_apps": "apps que exigem repositório de terceiros: {apps}",
     "orchestrator.warn.no_apps": "nenhum app selecionado além do desktop",

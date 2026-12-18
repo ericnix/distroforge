@@ -172,6 +172,7 @@ STRINGS: dict[str, str] = {
     "orchestrator.warn.offline": "install_mode=offline 尚未实现；生成的构建为网络安装",
     "orchestrator.warn.arch_untested": "架构 '{arch}' 未经验证（仅支持 amd64）",
     "orchestrator.warn.ubuntu_poc": "从 Debian 容器构建 Ubuntu 尚未通过 PoC 验证",
+    "orchestrator.warn.opensuse_offline_iso": "openSUSE：offline_fallback=minimal 使用 Tumbleweed 离线安装 ISO（约 4.5 GiB）；无网络时只能安装 medium 缓存中已有的软件包",
     "orchestrator.warn.wm": "'{desktop}' 是窗口管理器；live 会话仍仅为安装器启动 openbox",
     "orchestrator.warn.external_apps": "需要第三方仓库的应用：{apps}",
     "orchestrator.warn.no_apps": "除桌面外未选择任何应用",

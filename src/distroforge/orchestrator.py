@@ -90,6 +90,11 @@ class Orchestrator:
             warnings.append(t("orchestrator.warn.arch_untested", arch=profile.arch))
         if base.id == "ubuntu":
             warnings.append(t("orchestrator.warn.ubuntu_poc"))
+        # openSUSE cumpre o `minimal` com a ISO offline (tem /install), mas o
+        # cache do medium é um subconjunto: o usuário precisa saber que,
+        # sem rede, só instala o que está lá.
+        if base.id == "opensuse" and profile.offline_fallback == "minimal":
+            warnings.append(t("orchestrator.warn.opensuse_offline_iso"))
         if resolution.desktop.kind == "wm":
             warnings.append(t("orchestrator.warn.wm", desktop=resolution.desktop.label))
 
