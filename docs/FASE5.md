@@ -160,12 +160,30 @@ $ agama install
   `test_toda_base_estavel_tem_adapter_implementado` exige que builder e
   instalador continuem registrados.
 
-## Próximos passos possíveis
+## UEFI + Secure Boot (validado)
 
-* Testar **UEFI + Secure Boot** no Agama (a ISO traz shim; a fase 4 fez o
-  mesmo teste no Calamares).
-* `offline_fallback` — o Agama não tem `skip_if_no_internet`; sem rede o
-  install falha. A ISO *offline* do Tumbleweed (4,5 GiB, com cache) é o
-  caminho, ou `software.extraRepositories` apontando para um diretório no
-  medium.
+A ISO boota em **UEFI com Secure Boot ligado** (`OVMF_CODE.secboot.fd`, `q35`) e o
+instalador do Agama sobe. Evidência em `df-poc/vm/susesb-serial.log`:
+
+```
+secureboot: Secure boot enabled
+Kernel is locked down from EFI Secure Boot mode
+Loaded X.509 cert 'openSUSE Secure Boot Signkey: da89dc82…'
+Loaded X.509 cert 'openSUSE Secure Boot CA: 6842600d…'
+*Install openSUSE (x86_64)
+Command line: … inst.auto=file:///run/initramfs/live/autoinst.json
+              inst.self_update=0 console=ttyS0,115200 live.password=distroforge
+Welcome to Agama installer version 25+727.31ebf67f3! (ttyS0)
+```
+
+Confirma três coisas de uma vez: o shim/openSUSE é aceito pelo firmware (diferente
+do Arch, que cai em "Security Violation"), o `set default="Install openSUSE (x86_64)"`
+escolheu a entrada certa em BIOS **e** UEFI, e os boot params injetados chegam ao
+kernel. Reproduzir: `bash df-poc/suse-secureboot.sh [iso]`.
+
+## Pendências restantes
+
+* `offline_fallback` — o Agama não tem `skip_if_no_internet`; sem rede o install
+  falha. A ISO *offline* do Tumbleweed (4,5 GiB, com cache) é o caminho, ou
+  `software.extraRepositories` apontando para um diretório no medium.
 * Fedora (fase 6): `lorax` + kickstart/Anaconda.
