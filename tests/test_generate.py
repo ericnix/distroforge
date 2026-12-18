@@ -633,10 +633,12 @@ def test_force_substitui_arvore_existente(tmp_path, orchestrator: Orchestrator, 
     assert again.workdir == first.workdir
 
 
-def test_base_fedora_ainda_sem_adapter(orchestrator: Orchestrator):
+def test_base_fedora_tem_adapter(orchestrator: Orchestrator):
+    """Fase 6: o Fedora planifica com o builder lorax + installer anaconda."""
     profile = Profile(base="fedora", desktop="kde")
-    with pytest.raises(CatalogError, match="anaconda"):
-        orchestrator.plan(profile)
+    plan = orchestrator.plan(profile)
+    assert plan.builder == "lorax"
+    assert plan.installer == "anaconda"
 
 
 def test_aviso_de_repo_externo(tmp_path, orchestrator: Orchestrator):

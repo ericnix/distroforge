@@ -15,7 +15,7 @@ desktops:
       debian: [task-kde-desktop]
       ubuntu: [kubuntu-desktop]
       arch: [plasma-meta, kde-applications]
-      fedora: ["@kde-desktop"]
+      fedora: ["@^kde-desktop-environment"]
       opensuse: [patterns-kde-kde]
 
   - id: gnome
@@ -31,7 +31,7 @@ desktops:
       debian: [task-gnome-desktop]
       ubuntu: [ubuntu-desktop]
       arch: [gnome]
-      fedora: ["@gnome-desktop"]
+      fedora: ["@^gnome-desktop-environment"]
       opensuse: [patterns-gnome-gnome]
 
   - id: xfce
@@ -47,7 +47,7 @@ desktops:
       debian: [task-xfce-desktop]
       ubuntu: [xubuntu-desktop]
       arch: [xfce4, xfce4-goodies]
-      fedora: ["@xfce-desktop"]
+      fedora: ["@^xfce-desktop-environment"]
       opensuse: [patterns-xfce-xfce]
 
   - id: cinnamon

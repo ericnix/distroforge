@@ -42,12 +42,11 @@ apps:
     label: Brave
     category: browser
     external: true
-    size: { debian: 200, ubuntu: 200, arch: 190, fedora: 200, opensuse: 200 }
+    size: { debian: 200, ubuntu: 200, arch: 190, opensuse: 200 }
     pkgs:
       debian: [brave-browser]
       ubuntu: [brave-browser]
       arch: [brave-bin]
-      fedora: [brave-browser]
       opensuse: [brave-browser]
 
   - id: libreoffice
@@ -156,12 +155,11 @@ apps:
     label: VS Code
     category: dev
     external: true
-    size: { debian: 320, ubuntu: 320, arch: 310, fedora: 320, opensuse: 320 }
+    size: { debian: 320, ubuntu: 320, arch: 310, opensuse: 320 }
     pkgs:
       debian: [code]
       ubuntu: [code]
       arch: [code]
-      fedora: [code]
       opensuse: [code]
 
   - id: docker

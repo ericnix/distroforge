@@ -53,10 +53,10 @@ bases:
 
   - id: fedora
     label: Fedora
-    release: "44"
-    codename: "44"
+    release: "45"
+    codename: "45"
     status: soon
-    iso_size: 760
+    iso_size: 1203
     pkg_manager: dnf
     builder: lorax
     installer: Anaconda
