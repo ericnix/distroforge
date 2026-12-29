@@ -28,11 +28,12 @@ wms:
       en: "Wayland tiling compatible with your i3 config."
       es: "Tiling Wayland compatible con la configuración de i3."
       zh: "兼容 i3 配置的 Wayland 平铺窗口管理器。"
-    size: { debian: 300, ubuntu: 310, arch: 260 }
+    size: { debian: 300, ubuntu: 310, arch: 260, fedora: 310 }
     pkgs:
       debian: [sway, swaybg, waybar, foot]
       ubuntu: [sway, swaybg, waybar, foot]
       arch: [sway, swaybg, waybar, foot]
+      fedora: [sway, swaybg, waybar, foot]
 
   - id: i3
     label: i3wm
@@ -42,11 +43,12 @@ wms:
       en: "Mature X11 tiling, config in plain text."
       es: "Tiling X11 maduro, config en texto puro."
       zh: "成熟的 X11 平铺窗口管理器，纯文本配置。"
-    size: { debian: 250, ubuntu: 260, arch: 210 }
+    size: { debian: 250, ubuntu: 260, arch: 210, fedora: 260 }
     pkgs:
       debian: [i3-wm, i3status, i3lock, dmenu, xterm]
       ubuntu: [i3-wm, i3status, i3lock, dmenu, xterm]
       arch: [i3-wm, i3status, dmenu, xterm]
+      fedora: [i3, i3status, i3lock, dmenu, xterm]
 
   - id: bspwm
     label: bspwm

@@ -97,9 +97,34 @@ def test_app_desconhecido(catalog: Catalog):
 
 
 def test_desktop_indisponivel_na_base(catalog: Catalog):
-    profile = Profile(base="fedora", desktop="cinnamon")
-    with pytest.raises(CatalogError, match="is not available on Fedora"):
+    """Um item sem a chave da base é indisponível nela.
+
+    Usa `opensuse`: o `fedora` passou a ter cinnamon/mate/lxqt (fase 6) e
+    não sobrou nenhum desktop sem chave nele; o opensuse continua sem.
+    """
+    profile = Profile(base="opensuse", desktop="cinnamon")
+    with pytest.raises(CatalogError, match="is not available on openSUSE"):
         catalog.resolve(profile)
+
+
+def test_fedora_usa_os_nomes_de_pacote_de_la(catalog: Catalog):
+    """Os nomes de pacote vêm do primary.xml do Fedora, não do Debian.
+
+    `i3-wm` é o nome no Debian/Ubuntu; no Fedora o pacote se chama `i3`
+    (verificado em repodata/…-primary.xml.zst do F45). Copiar a lista do
+    Debian faria a transação do dnf abortar no meio da instalação — é o
+    mesmo problema do `brave`/`vscode`, que nem existem lá.
+    """
+    fedora_wms = {wm.id: (wm.pkgs or {}).get("fedora") for wm in catalog.wms}
+    assert fedora_wms["i3"] == ["i3", "i3status", "i3lock", "dmenu", "xterm"]
+    assert fedora_wms["sway"] == ["sway", "swaybg", "waybar", "foot"]
+    # e os desktops entram como environment do comps (é o que aparece no
+    # Software Selection do Anaconda), não como group
+    fedora_desks = {
+        d.id: (d.pkgs or {}).get("fedora") for d in catalog.graphical_for("fedora")
+    }
+    for desk in ("kde", "gnome", "xfce", "cinnamon", "mate", "lxqt"):
+        assert fedora_desks[desk] == [f"@^{desk}-desktop-environment"], desk
 
 
 def test_hyprland_nao_existe_no_debian(catalog: Catalog):

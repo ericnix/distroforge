@@ -58,11 +58,12 @@ desktops:
       en: "Traditional and familiar, from Linux Mint."
       es: "Tradicional y familiar, originario de Linux Mint."
       zh: "传统而熟悉，源自 Linux Mint。"
-    size: { debian: 950, ubuntu: 1000, arch: 780 }
+    size: { debian: 950, ubuntu: 1000, arch: 780, fedora: 990 }
     pkgs:
       debian: [task-cinnamon-desktop]
       ubuntu: [cinnamon-desktop-environment]
       arch: [cinnamon]
+      fedora: ["@^cinnamon-desktop-environment"]
 
   - id: mate
     label: MATE
@@ -72,11 +73,12 @@ desktops:
       en: "Classic GNOME 2 fork, no distractions."
       es: "Fork clásico de GNOME 2, sin distracciones."
       zh: "GNOME 2 的经典分支，无多余干扰。"
-    size: { debian: 820, ubuntu: 880, arch: 700 }
+    size: { debian: 820, ubuntu: 880, arch: 700, fedora: 850 }
     pkgs:
       debian: [task-mate-desktop]
       ubuntu: [ubuntu-mate-desktop]
       arch: [mate, mate-extra]
+      fedora: ["@^mate-desktop-environment"]
 
   - id: lxqt
     label: LXQt
@@ -86,8 +88,9 @@ desktops:
       en: "The lightest of the list, Qt-based and easy on RAM."
       es: "El más ligero de la lista, con Qt y poca RAM."
       zh: "列表中最轻量，基于 Qt，内存占用低。"
-    size: { debian: 600, ubuntu: 650, arch: 520 }
+    size: { debian: 600, ubuntu: 650, arch: 520, fedora: 630 }
     pkgs:
       debian: [task-lxqt-desktop]
       ubuntu: [lubuntu-desktop]
       arch: [lxqt, breeze-icons]
+      fedora: ["@^lxqt-desktop-environment"]
