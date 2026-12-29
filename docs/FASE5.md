@@ -293,6 +293,40 @@ teste não prova nada (foi exatamente o bug da fase 4: a "VM offline" saía
 com `10.0.2.15`). O ajuste é um `NET=(...)` como o do
 `ubu-wizard-vm.sh:31`, mais a checagem do `-nic none`.
 
+### E2E sem rede — o contrato do `minimal` provado
+
+O `suse-e2e.sh` ganhou o quarto argumento `online|offline` (o mesmo
+padrão do `e2e-phase4.sh` da fase 4). No modo `offline` a NIC some por
+`-nic none` — **não** basta omitir o `-netdev`: sem nenhuma opção de rede
+o QEMU cria uma e1000 + user-net por padrão e a VM sairia com
+`10.0.2.15`, instalando igual ao online (foi exatamente o bug da fase 4).
+O script confere a flag no cmdline do QEMU antes de seguir.
+
+```bash
+bash df-poc/suse-e2e.sh out/minha-distro-suse-1.0-x86_64.iso 11 4445 offline
+#   rede: -nic none confirmado no cmdline do QEMU
+```
+
+Evidência colhida na live e no sistema instalado:
+
+| etapa | resultado |
+|---|---|
+| `ip -br a` na live | **só `lo`** — nenhuma NIC existe, não é só "sem rota" |
+| `agama status` | **`The installation finished successfully.`** |
+| pacotes | `MozillaFirefox-162.0` · `plasma6-desktop-6.8.4` · `patterns-kde-kde-20260830` · `git-2.56.1` (2173 pacotes) |
+| repositórios | **`1 \| Installation \| dvd:/install`** — o medium local é a fonte; os `cdn.opensuse.org` vêm com o produto e ficam inalcançáveis sem rede |
+| boot do instalado | `minha-distro-suse login:` → `usuario@minha-distro-suse:~>` |
+| sistema | `PRETTY_NAME="openSUSE Tumbleweed"` |
+
+Ou seja: sem rede **nenhuma** a instalação completa, com o desktop e os
+apps do perfil, saindo do repositório embutido no medium — que é
+exatamente o que `offline_fallback: minimal` promete. O Agama não tem
+`skip_if_no_internet`; o que faz isso funcionar é a ISO offline com
+`/install` (ver seção acima).
+
+Reproduzir: `bash df-poc/suse-installed-boot.sh` para subir só o disco
+instalado (a VM com ISO sai sozinha por `-no-reboot`).
+
 ## O que muda para o usuário
 
 * `distroforge init --base opensuse` já funcionava; agora `plan`,
@@ -324,7 +358,10 @@ kernel. Reproduzir: `bash df-poc/suse-secureboot.sh [iso]`.
 
 ## Pendências restantes
 
-* `offline_fallback` **sem rede**: a troca da ISO está feita e documentada
-  (seção `offline_fallback no openSUSE`), mas o E2E com `-nic none` ainda
-  não rodou — o `suse-e2e.sh` não tem modo offline.
-* Fedora (fase 6): `lorax` + kickstart/Anaconda.
+* ~~`offline_fallback` **sem rede**~~ — **fechado**: o `suse-e2e.sh` ganhou
+  o modo `offline` (`-nic none` + guarda no cmdline) e o E2E rodou até o
+  fim (ver seção `E2E sem rede`): install completo com os pacotes do
+  perfil saindo de `dvd:/install`, sem NIC nenhuma.
+* Fedora (fase 6): `lorax` + kickstart/Anaconda **fechado no adapter**
+  (ver `docs/FASE6.md`); falta o **E2E de instalação** (dirigir o TUI do
+  Anaconda pela serial) e depois `status: soon → stable`.
