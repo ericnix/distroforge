@@ -140,35 +140,77 @@ Anaconda partiu do nosso kickstart — e a TUI listando `Root password` e
 `User creation` como pendentes é exatamente o comportamento de kickstart
 parcial.
 
-Reproduzir:
+### As três armadilhas do TUI (dirigindo pela serial)
 
-```bash
-distroforge init --base fedora --desktop kde --apps firefox,git \
-  --name "Minha Distro" --out perfil.yaml
-distroforge build perfil.yaml --out out
-bash df-poc/uefi-bootcheck.sh out/minha-distro-1.0-amd64.iso
+O TUI do Anaconda é texto puro, mas dirigir ele por um socket não é
+trivial. Três coisas que custaram tempo:
+
+1. **Modo canônico com eco.** O que mandamos fica na linha até o Enter.
+   Um `5` mandado sem Enter fica pendurado; o próximo `5\n` vira `55\n`,
+   inválido, e o TUI só re-emite o prompt — parece que ele ignorou a
+   tecla. Setas também não funcionam (o TUI não está em cbreak: os bytes
+   voltam ecoados em vez de mover o cursor). Todo envio manda `Ctrl-U`
+   antes; dentro do campo de senha o `Ctrl-U` é só mais uma tecla e
+   submete campo vazio (`password is too short`), então lá vai **sem**
+   Ctrl-U.
+2. **O TUI só redesenha quando recebe tecla**, e a saída do boot se perde
+   antes de a gente conectar (o serial é `server,nowait` e não guarda
+   nada). Pior: um Enter vazio só re-emite o **prompt** — o driver lia um
+   screen incompleto e concluía que um spoke não existia (mandou `b` com
+   `Root password` ainda `[!]` e levou `Please complete all spokes`).
+   O poke é o `r` (refresh), que o próprio prompt oferece e que repinta a
+   tela inteira.
+3. **Os spokes de disco já vêm escolhidos.** Com um disco vazio o
+   Anaconda propõe `Use All Space` + `Btrfs` e o driver só confirma com
+   `c`; e o `Root password` **volta sozinho ao resumo depois do Enter do
+   confirm** (diferente dos spokes de disco, que pedem `c`) — mandar `c`
+   ali cairia no resumo como tecla inválida.
+
+Reproduzir: `python3 df-poc/fedora-drive.py --port 4446`.
+
+### E2E de instalação completo
+
+A ISO de produção (a do build acima, **sem** `rootpw --lock` — com ele o
+spoke de senha some do TUI e o sistema instalado ficaria sem login
+possível) foi dirigida do boot até o fim pelo `fedora-drive.py`:
+
+```
+$ bash df-poc/fedora-tui-vm.sh /tmp/fbuild/minha-distro-1.0-amd64.iso 4446 4447
+$ python3 df-poc/fedora-drive.py --port 4446
+→ Installation Destination já está [x]
+→ Root Password ([!])            ← o kickstart parcial deixa o spoke pendente
+   ~ 'Distr0F0rge2026\n'         ← 1º campo (sem Ctrl-U)
+   ~ 'Distr0F0rge2026\n'         ← 2º campo; o Enter do confirm volta sozinho
+→ b (begin installation)
+
+Progress
+Creating disklabel on /dev/vda      ← EFI + ext4 + btrfs, como no summary
+Creating ext4 on /dev/vda2
+Creating btrfs on /dev/vda3
+Installing the software
+[ 1673s] Installing rootfiles.noarch (2253/2253)
+[ 1977s] Installation complete. Press ENTER to quit:
 ```
 
-Testes: `tests/test_fedora.py` (10 testes) + a inversão do tripwire
-`test_base_fedora_ainda_sem_adapter` → `test_base_fedora_tem_adapter`.
+**2253 pacotes em ~33 min** (rede user-net do QEMU, baixando do mirror).
+Depois do Enter o sistema reiniciou (`reboot: Restarting system`) e o
+QEMU saiu por `-no-reboot` — o mesmo ciclo do E2E do openSUSE.
+
+O disco instalado boota com `bash df-poc/fedora-installed-boot.sh`
+(UEFI — o Anaconda instalou o grub na ESP, não existe boot BIOS nele).
 
 ## O que ainda falta
 
-* **E2E de instalação** (o maior pedaço): o `uefi-bootcheck.sh` prova que
-  o kickstart carrega, mas não instala. Instalar exige dirigir a TUI do
-  Anaconda pela serial (`inst.text`) — selecionar o disco e a senha —, o
-  equivalente ao driver do Calamares da fase 4. Estimativa da pesquisa:
-  4–6 dias, incluindo a variante UEFI e a asserção no sistema instalado
-  (`/etc/distroforge-release`, `rpm -q plasma-workspace`).
+* **E2E de instalação** — ~~o maior pedaço~~ **fechado**: o
+  `fedora-drive.py` dirigiu a TUI até `Installation complete` (ver seção
+  acima). Falta só a asserção no sistema instalado (login + `rpm -q
+  plasma-workspace`), que depende do boot da serial (ver abaixo).
 * **`status: soon` → `stable`**: só depois do E2E acima. Hoje o card do
   Fedora não aparece no site (o `CatalogTable` lista só `stable`).
-* **Catálogo: cinnamon/mate/lxqt e sway/i3 no Fedora** — o comps do F45
-  tem os environments (`cinnamon-desktop-environment`,
-  `mate-desktop-environment`, `lxqt-desktop-environment`,
-  `sway-desktop-environment`, `i3-desktop-environment`), mas as chaves
-  `pkgs.fodora` ainda não foram escritas; sem elas esses itens seguem
-  indisponíveis na base (é o comportamento testado por
-  `test_desktop_indisponivel_na_base`).
+* ~~**Catálogo: cinnamon/mate/lxqt e sway/i3 no Fedora**~~ — **fechado**
+  (commit `7e8db57`): environments do comps do F45 confirmados no
+  `primary.xml`/`comps`, `i3-wm` (Debian) → `i3` (Fedora), teste novo
+  congela os nomes.
 * **Addon do Anaconda** (fase "depois addon" do `PLAN.md` §10): um spoke
   de seleção de apps como o `netinstall` do Calamares, embarcado via
   `mkksiso -u updates.img`. Sem ele os apps ficam fixos no kickstart — o

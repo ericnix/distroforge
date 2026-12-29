@@ -236,6 +236,8 @@ grep TW-offline-installer out/minha-distro-suse/build.sh   # esperado
 .venv/bin/pytest tests/test_opensuse.py
 # 4. E2E com rede — o mesmo da fase 5
 bash df-poc/suse-e2e.sh out/minha-distro-suse-1.0-x86_64.iso
+# 5. E2E SEM rede — prova o contrato do `minimal` (ver seção abaixo)
+bash df-poc/suse-e2e.sh out/minha-distro-suse-1.0-x86_64.iso 11 4445 offline
 ```
 
 O primeiro build baixa 4,5 GiB (cache em
