@@ -199,14 +199,59 @@ QEMU saiu por `-no-reboot` — o mesmo ciclo do E2E do openSUSE.
 O disco instalado boota com `bash df-poc/fedora-installed-boot.sh`
 (UEFI — o Anaconda instalou o grub na ESP, não existe boot BIOS nele).
 
+### Assert no sistema instalado
+
+Boot do disco (`fedora-installed-boot.sh`, serial 4448) → `fedora login:`
+→ root com a senha do spoke → todas as asserções:
+
+```
+$ python3 df-poc/fedora-installed-check.py --port 4448
+→ shell root já ativo
+--- /etc/distroforge-release
+NAME="Minha Distro"
+PRETTY_NAME="Minha Distro 1.0"          ← o %post do kickstart
+--- /etc/os-release
+PRETTY_NAME="Fedora Linux 45 (KDE Plasma Desktop Edition)"
+--- rpm -q plasma-workspace
+plasma-workspace-6.8.4-2.fc45.x86_64    ← o desktop do perfil
+--- rpm -q firefox git
+firefox-162.0.2-1.fc45.x86_64
+git-2.98.0-1.fc45.x86_64                ← os apps do perfil
+--- uname -r
+7.3.11-300.fc45.x86_64
+--- lsblk
+vda1 part vfat      ← ESP (grub + shim)
+vda2 part ext4      ← /boot
+vda3 part btrfs     ← raiz
+=== asserções: OK
+```
+
+Três armadilhas do pós-install (todas na hora de logar):
+
+1. **O login fica no tty1 (VGA), não na serial.** O kernel tem
+   `console=ttyS0` (herdado do boot do instalador — está no `kernelopts`
+   do grub.cfg), mas o systemd só sobe o getty no tty1. A serial fica
+   muda até `systemctl start serial-getty@ttyS0.service`. Como não há
+   shell antes disso, o comando foi digitado no tty1 via **HMP
+   `sendkey`** do QEMU (`df-poc/hmp-type.py`).
+2. **`sendkey` do QEMU 11 rejeita `caps-lock`** (`invalid parameter`) —
+   e um envio VNC anterior deixou o Caps ligado, fazendo `root` virar
+   `ROOT` (login recusado). O toggle foi pelo VNC com o keycode pc105 66
+   (`vnc-type.py`); o RFB `KeyEvent` quer **keycode**, não keysym —
+   mandar keysym digita tecla errada (foi o que produziu `it)))jreeeee`
+   na primeira tentativa).
+3. **O banner do agetty chega junto com o Enter** e o serial é
+   `server,nowait` (não guarda): quem espera por `login:` depois do envio
+   nunca vê. O check acumula o que chega no envio (`pending`).
+
 ## O que ainda falta
 
-* **E2E de instalação** — ~~o maior pedaço~~ **fechado**: o
-  `fedora-drive.py` dirigiu a TUI até `Installation complete` (ver seção
-  acima). Falta só a asserção no sistema instalado (login + `rpm -q
-  plasma-workspace`), que depende do boot da serial (ver abaixo).
-* **`status: soon` → `stable`**: só depois do E2E acima. Hoje o card do
-  Fedora não aparece no site (o `CatalogTable` lista só `stable`).
+* ~~**E2E de instalação**~~ — **fechado**: o `fedora-drive.py` dirigiu a
+  TUI até `Installation complete` e o `fedora-installed-check.py` passou
+  em todas as asserções no sistema instalado (ver seções acima).
+* **`status: soon` → `stable`**: o E2E acima foi a condição — hoje é o
+  próximo passo. Hoje o card do Fedora não aparece no site (o
+  `CatalogTable` lista só `stable`).
 * ~~**Catálogo: cinnamon/mate/lxqt e sway/i3 no Fedora**~~ — **fechado**
   (commit `7e8db57`): environments do comps do F45 confirmados no
   `primary.xml`/`comps`, `i3-wm` (Debian) → `i3` (Fedora), teste novo

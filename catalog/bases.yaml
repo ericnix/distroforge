@@ -55,7 +55,7 @@ bases:
     label: Fedora
     release: "45"
     codename: "45"
-    status: soon
+    status: stable
     iso_size: 1203
     pkg_manager: dnf
     builder: lorax

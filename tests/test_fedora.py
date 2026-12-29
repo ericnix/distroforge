@@ -203,3 +203,20 @@ def test_dry_run_do_fedora(
     assert "debian:trixie-slim" in command
     assert "/cache" in command
     assert result.dry_run is True
+
+
+def test_fedora_ficou_estavel_depois_do_e2e():
+    """O `status: stable` só veio depois do E2E fechado (fase 6).
+
+    O E2E rodou de ponta a ponta: ISO de produção → TUI dirigida pelo
+    `fedora-drive.py` → `Installation complete` → boot do disco → login
+    root → asserções (`/etc/distroforge-release`, `plasma-workspace`,
+    `firefox`/`git`). Se alguém voltar a `soon` sem motivo, este teste
+    reclama — e o card do Fedora some do site (o `CatalogTable` lista
+    só `stable`).
+    """
+    from distroforge.catalog import Catalog
+
+    base = Catalog.locate().base("fedora")
+    assert base.status == "stable"
+    assert base.is_stable
