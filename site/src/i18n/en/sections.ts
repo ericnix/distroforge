@@ -61,7 +61,7 @@ export const sections = {
   'matrix.status.planned': 'planned',
   'matrix.footnote':
     'Fedora and openSUSE do not use Calamares: they come with Anaconda ' +
-    '(partial kickstart) and Agama (JSON profile), in later phases.',
+    '(partial kickstart) and Agama (JSON profile).',
 
   // ── CatalogTable.astro ────────────────────────────────────────────
   'catalog.eyebrow': 'Catalog',
@@ -88,8 +88,8 @@ export const sections = {
   'roadmap.eyebrow': 'Roadmap',
   'roadmap.title': 'From PoC to ISO in ~6 weeks.',
   'roadmap.description':
-    'Four bases with real netinstall: Debian, Ubuntu, Arch and openSUSE. ' +
-    'Fedora is the remaining one — it comes in with its own installer.',
+    'Five bases with real netinstall: Debian, Ubuntu, Arch, Fedora and ' +
+    'openSUSE — each with the installer it already ships.',
   'roadmap.chip': 'effort estimates',
   // Rótulo com interpolação do número da fase.
   'roadmap.phase.label': 'phase {n}',
@@ -130,8 +130,8 @@ export const sections = {
   'roadmap.p5.effort': '2–3 weeks',
   'roadmap.p6.title': 'Fedora',
   'roadmap.p6.text':
-    'lorax builder, interactive kickstart and, only if indispensable, an ' +
-    'Anaconda addon.',
+    'lorax builder, partial kickstart and an Anaconda addon that lets ' +
+    'the user pick the apps at install time.',
   'roadmap.p6.effort': '3–4 weeks',
 
   // ── Faq.astro ─────────────────────────────────────────────────────

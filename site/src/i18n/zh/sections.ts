@@ -53,7 +53,7 @@ export const sections = {
   'matrix.status.planned': '计划中',
   'matrix.footnote':
     'Fedora 和 openSUSE 不使用 Calamares：它们自带 Anaconda（部分 kickstart）' +
-    '和 Agama（JSON 配置），排在更晚的阶段。',
+    '和 Agama（JSON 配置）。',
 
   // ── CatalogTable.astro ────────────────────────────────────────────
   'catalog.eyebrow': '目录',
@@ -79,8 +79,8 @@ export const sections = {
   'roadmap.eyebrow': '路线图',
   'roadmap.title': '约 6 周，从 PoC 到 ISO。',
   'roadmap.description':
-    '四个基础系统实现真正的 netinstall：Debian、Ubuntu、Arch 和 openSUSE。' +
-    '剩下的是 Fedora——它会带着自己的安装程序到来。',
+    '五个基础系统实现真正的 netinstall：Debian、Ubuntu、Arch、Fedora 和 ' +
+    'openSUSE——各自使用自带的安装程序。',
   'roadmap.chip': '工作量估算',
   // 带阶段编号的插值。
   'roadmap.phase.label': '阶段 {n}',
@@ -117,7 +117,7 @@ export const sections = {
   'roadmap.p5.effort': '2–3 周',
   'roadmap.p6.title': 'Fedora',
   'roadmap.p6.text':
-    'lorax 构建器、交互式 kickstart，以及（仅在必要时）一个 Anaconda 插件。',
+    'lorax 构建器、部分 kickstart，以及一个让用户在安装时选择应用的 Anaconda 插件。',
   'roadmap.p6.effort': '3–4 周',
 
   // ── Faq.astro ─────────────────────────────────────────────────────

@@ -326,9 +326,6 @@
                 </label>
               {/each}
             </div>
-            <p class="mt-3 text-xs text-fog-500">
-              {t(lang, 'config.base.note')}
-            </p>
           </fieldset>
         {:else if step === 2}
           <fieldset>

@@ -91,9 +91,6 @@ export const widgets = {
   'config.name.label': '发行版名称',
   'config.base.legend': '基础系统',
   'config.base.soon': '即将支持',
-  'config.base.note':
-    'Fedora 和 openSUSE 将在更晚的阶段，随各自的安装程序（Anaconda 和 Agama）' +
-    '到来。',
   'config.desktop.legend': '完整桌面环境',
   'config.wm.legend': '窗口管理器（其余自己搭建）',
   'config.wm.note':

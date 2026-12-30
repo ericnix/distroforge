@@ -97,9 +97,6 @@ export const widgets = {
   'config.name.label': 'Nombre de la distro',
   'config.base.legend': 'Base del sistema',
   'config.base.soon': 'próximamente',
-  'config.base.note':
-    'Fedora y openSUSE llegarán con sus propios instaladores (Anaconda y Agama) en las ' +
-    'fases posteriores.',
   'config.desktop.legend': 'Entornos de escritorio completos',
   'config.wm.legend': 'Gestores de ventanas (el resto lo montas tú)',
   'config.wm.note':
