@@ -52,7 +52,9 @@ Fontes: https://weldr.io/lorax/mkksiso.html e o código do mkksiso
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 from pathlib import Path
 
 from ..catalog import Catalog, Resolution
@@ -91,6 +93,12 @@ GRUB_CONFIGS = (
     "/EFI/BOOT/BOOT.conf",
 )
 
+# Addon do Anaconda que dá ao usuário a tela de seleção de apps (sem ele
+# eles ficam fixos no %packages). O nome é o do diretório em
+# /usr/share/anaconda/addons — é ele que vira o pacote Python importado
+# (org_distroforge_apps.tui.spokes.apps).
+ADDON_ID = "org_distroforge_apps"
+
 _BUILD_SH = r"""#!/bin/bash
 # Gera a ISO DistroForge remasterizando a ISO netinst do Fedora com o
 # kickstart que o installer escreveu no overlay.
@@ -109,9 +117,9 @@ cd /build
 # (o caminho que o mkefiboot do mkksiso faz com losetup e que não roda em
 # container rootless).
 if ! command -v xorriso >/dev/null 2>&1 || ! command -v mcopy >/dev/null 2>&1; then
-  echo "instalando ferramentas do build (xorriso, mtools)..."
+  echo "instalando ferramentas do build (xorriso, mtools, cpio)..."
   apt-get update -qq
-  apt-get install -y -qq --no-install-recommends xorriso mtools curl ca-certificates >/dev/null
+  apt-get install -y -qq --no-install-recommends xorriso mtools curl ca-certificates cpio >/dev/null
 fi
 
 if [ ! -f "$BASE_ISO" ]; then
@@ -131,7 +139,11 @@ if [ -z "$VOLID" ]; then
   echo "ERRO: não achei o volid da ISO base" >&2
   exit 1
 fi
-KS_ARGS="inst.ks=hd:LABEL=$VOLID:/ks.cfg $KS_ARGS_EXTRA"
+# inst.updates= é o caminho oficial do updates.img (mkksiso -u faz o
+# mesmo): o dracut espera o device por LABEL e descompacta para /updates.
+# A detecção automática em images/updates.img só roda em alguns caminhos
+# de montagem do stage2 — não é o caso da netinst.
+KS_ARGS="inst.ks=hd:LABEL=$VOLID:/ks.cfg inst.updates=hd:LABEL=$VOLID:/updates.img $KS_ARGS_EXTRA"
 echo "volid: $VOLID"
 echo "args:  $KS_ARGS"
 
@@ -176,12 +188,29 @@ for f in __GRUB_CONFIGS__; do
   fi
 done
 
+# --- addon do Anaconda (updates.img) --------------------------------------
+# O dracut do Anaconda detecta images/updates.img no medium sozinho
+# (anaconda_auto_updates) e o unpack_img aceita gzip+cpio — o magic \x1f\x8b
+# cai no det_archive, então é cpio|gzip puro: sem loop device e sem root
+# (o mkefiboot do mkksiso falharia aqui, EPERM em container rootless).
+if [ -d /build/addon ]; then
+  (cd /build/addon && find . | cpio -o -H newc --quiet | gzip -9 > /tmp/updates.img)
+  echo "updates.img: $(du -h /tmp/updates.img | cut -f1), $(find /build/addon -type f | wc -l) arquivos"
+  gzip -t /tmp/updates.img || { echo "ERRO: updates.img corrompido" >&2; exit 1; }
+fi
+
 # --- remaster ------------------------------------------------------------
 # -append_partition 2 coloca a FAT editada como partição EFI no fim do
 # disco (é o que o mkksiso faz) e o efi_path com a sintaxe de intervalo
 # faz o El Torito #2 apontar para ela — assim CD e USB leem a mesma FAT.
 echo "remasterizando..."
 XORRISO_ERR=/tmp/xorriso.err
+UPDATES_MAP=()
+if [ -f /tmp/updates.img ]; then
+  # Na raiz, com o nome updates.img — é o que o inst.updates=hd:LABEL=...:
+  # /updates.img procura (mesmo caminho do mkksiso -u).
+  UPDATES_MAP=(-map /tmp/updates.img /updates.img)
+fi
 RC=0
 xorriso -indev "$BASE_ISO" -outdev "$OUT_DIR/$ISO_NAME" \
   -boot_image any replay \
@@ -189,6 +218,7 @@ xorriso -indev "$BASE_ISO" -outdev "$OUT_DIR/$ISO_NAME" \
   -boot_image any efi_path=--interval:appended_partition_2:all:: \
   "${UPDATED[@]}" \
   -map /build/ks.cfg /ks.cfg \
+  "${UPDATES_MAP[@]}" \
   >/dev/null 2>"$XORRISO_ERR" || RC=$?
 if [ "$RC" -ne 0 ]; then
   cat "$XORRISO_ERR" >&2
@@ -210,6 +240,22 @@ if ! xorriso -indev "$OUT_DIR/$ISO_NAME" -osirrox on -extract /ks.cfg /tmp/ks.ch
   echo "ERRO: /ks.cfg ausente na ISO gerada" >&2
   exit 1
 fi
+# O updates.img do addon: sem ele o Anaconda não tem a tela de seleção
+# de apps (os apps ficam fixos no kickstart, como antes do addon).
+if [ -d /build/addon ]; then
+  if ! xorriso -indev "$OUT_DIR/$ISO_NAME" -osirrox on -extract /updates.img /tmp/upd.chk >/dev/null 2>&1; then
+    echo "ERRO: /updates.img ausente na ISO gerada" >&2
+    exit 1
+  fi
+  if ! gzip -dc /tmp/upd.chk | cpio -t 2>/dev/null | grep -q "tui/spokes/apps.py"; then
+    echo "ERRO: updates.img sem o spoke do addon" >&2
+    exit 1
+  fi
+  if ! grep -q 'inst\.updates=' "/tmp/fat-grub.cfg"; then
+    echo "ERRO: inst.updates= não entrou no grub.cfg da FAT" >&2
+    exit 1
+  fi
+fi
 for f in /boot/grub2/grub.cfg /EFI/BOOT/grub.cfg; do
   if ! xorriso -indev "$OUT_DIR/$ISO_NAME" -osirrox on -extract "$f" "/tmp/chk$(echo "$f" | tr '/' '_')" >/dev/null 2>&1 \
      || ! grep -q 'inst\.ks=' "/tmp/chk$(echo "$f" | tr '/' '_')"; then
@@ -228,7 +274,7 @@ if ! grep -q 'inst\.ks=' /tmp/out-fat.cfg; then
   echo "ERRO: a FAT do El Torito da ISO gerada não tem inst.ks=" >&2
   exit 1
 fi
-echo "guards: OK (El Torito BIOS+UEFI, /ks.cfg, inst.ks= nos grub.cfgs e na FAT)"
+echo "guards: OK (El Torito BIOS+UEFI, /ks.cfg, inst.ks= nos grub.cfgs e na FAT, /updates.img + inst.updates= do addon)"
 
 echo "ISO gerada:"
 ls -lh "$OUT_DIR"
@@ -270,6 +316,11 @@ class LoraxBuilder(Builder):
             self._write(workdir / "ks.cfg", source.read_text(encoding="utf-8"))
         )
 
+        # Addon do Anaconda: a árvore do pacote Python + o apps.json gerado
+        # do catálogo (disponíveis na base + defaults do perfil). No build
+        # isso vira o updates.img mapeado em images/updates.img.
+        written.extend(self._prepare_addon(workdir, resolution, catalog))
+
         # O nome do cache é o basename da URL: cada versão pinada tem o seu
         # próprio cache, então trocar a URL (uma nova release) não reaproveita
         # a ISO antiga — ao contrário de um nome fixo.
@@ -283,6 +334,51 @@ class LoraxBuilder(Builder):
             .replace("__GRUB_CONFIGS__", " ".join(GRUB_CONFIGS))
         )
         written.append(self._write(workdir / "build.sh", script, executable=True))
+        return written
+
+    def _prepare_addon(
+        self, workdir: Path, resolution: Resolution, catalog: Catalog
+    ) -> list[Path]:
+        """Copia o addon do Anaconda e gera o apps.json do perfil.
+
+        A árvore vai para ``workdir/addon/usr/share/anaconda/addons/<id>/``
+        — é a que o ``updates.img`` carrega em ``/updates`` no instalador,
+        de onde o Anaconda importa o spoke (o /usr/bin/anaconda põe
+        ``ADDON_PATHS`` no sys.path).
+        """
+        addon_root = Path(__file__).resolve().parent.parent / "addons" / ADDON_ID
+        if not addon_root.is_dir():
+            raise FileNotFoundError(
+                t("builders.lorax.missing_addon", name=str(addon_root))
+            )
+
+        tree = (
+            workdir / "addon" / "usr" / "share" / "anaconda" / "addons" / ADDON_ID
+        )
+        tree.mkdir(parents=True, exist_ok=True)
+        written: list[Path] = []
+        for src in sorted(addon_root.rglob("*.py")):
+            rel = src.relative_to(addon_root)
+            dst = tree / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            written.append(self._write(dst, src.read_text(encoding="utf-8")))
+
+        # O catálogo do addon: apps disponíveis nesta base, com os packages
+        # da base (nomes verificados no primary.xml — não copiar de outro
+        # distro) e o default = o que o perfil pediu.
+        chosen = set(resolution.app_ids)
+        apps = [
+            {
+                "id": item.id,
+                "label": item.label,
+                "category": item.category or "",
+                "packages": item.packages(resolution.base.id),
+                "default": item.id in chosen,
+            }
+            for item in catalog.apps_for(resolution.base.id)
+        ]
+        payload = json.dumps({"apps": apps}, indent=2, ensure_ascii=False) + "\n"
+        written.append(self._write(tree / "apps.json", payload))
         return written
 
     def build(

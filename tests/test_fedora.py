@@ -11,11 +11,16 @@ O que garantimos aqui é a forma, o mapeamento e os guards do build.sh.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from distroforge.catalog import Catalog
 from distroforge.orchestrator import Orchestrator
 from distroforge.profile import Profile
+
+from distroforge.builders.lorax import ADDON_ID
 
 
 @pytest.fixture()
@@ -220,3 +225,103 @@ def test_fedora_ficou_estavel_depois_do_e2e():
     base = Catalog.locate().base("fedora")
     assert base.status == "stable"
     assert base.is_stable
+
+
+# ------------------------------------------------------------------ addon
+
+
+def test_addon_fonte_tem_o_spoke_tui():
+    """O addon é um pacote Python no formato que o Anaconda descobre.
+
+    O ``collect_addon_ui_paths`` varre ``/usr/share/anaconda/addons/<id>/tui/spokes``
+    e importa ``<id>.tui.spokes.<módulo>`` — a árvore e a classe precisam
+    seguir o padrão do addon real de referência (``com_redhat_kdump``).
+    O host não tem ``pyanaconda``, então conferimos a forma no texto.
+    """
+    from distroforge.builders.lorax import ADDON_ID
+
+    root = Path(__file__).resolve().parent.parent / "src" / "distroforge" / "addons" / ADDON_ID
+    spoke = root / "tui" / "spokes" / "apps.py"
+
+    assert (root / "__init__.py").is_file()
+    assert (root / "tui" / "spokes" / "__init__.py").is_file()
+    assert spoke.is_file()
+
+    source = spoke.read_text(encoding="utf-8")
+    assert "class AppsSpoke(NormalTUISpoke)" in source
+    assert 'return "distroforge-apps"' in source
+    # o apply leva a marcação para o payload — é o ponto do addon
+    assert "set_packages_selection" in source
+    assert "__all__ = [\"AppsSpoke\"]" in source
+    # O _DATA precisa subir TRÊS níveis (spokes → tui → raiz do addon):
+    # com dois o should_run lia .../tui/apps.json, devolvia False e o
+    # spoke sumia do resumo sem nenhum log (bug real, E2E de 2026-12-29).
+    assert 'parent.parent.parent / "apps.json"' in source
+    # A escrita no payload é ADITIVA: remover do `selection.packages`
+    # (`set(packages) - catalog`) perdia pacotes que o environment também
+    # pedia e a resolução da transação caía — o guest resetava no `b` e a
+    # VM caía no boot da ISO, com o disco vazio (E2E de 2026-12-29). Os
+    # apps desmarcados entram em `excluded_packages`, que o dnf tira da
+    # transação sem tocar no resto.
+    assert "list(selection.packages) + sorted(" in source
+    assert "excluded_packages" in source
+    # O toggle escreve também: neste TUI o `apply()` (chamado no
+    # fechamento do spoke) nem sempre roda — o toggle é o ponto que
+    # sabemos que acontece (o status "N of 38" muda nele).
+    assert source.count("_write_selection(") >= 3  # def + toggle + apply
+
+
+def test_prepare_gera_o_addon_com_apps_do_perfil(
+    tmp_path, orchestrator: Orchestrator, fedora_profile: Profile
+):
+    """O prepare copia o addon e escreve o apps.json do catálogo fedora.
+
+    Os ``default`` são o que o perfil pediu (firefox, git) — é isso que o
+    spoke pré-marca ao abrir; os ``packages`` vêm de ``pkgs.fedora`` (os
+    nomes verificados no primary.xml, não os do Debian).
+    """
+    catalog = Catalog.locate()
+    generated = orchestrator.generate(fedora_profile, tmp_path)
+    tree = _root(generated) / "addon" / "usr" / "share" / "anaconda" / "addons" / ADDON_ID
+
+    assert (tree / "tui" / "spokes" / "apps.py").is_file()
+
+    data = json.loads((tree / "apps.json").read_text(encoding="utf-8"))
+    apps = {app["id"]: app for app in data["apps"]}
+
+    # disponíveis na base fedora (o catálogo todo, não só os do perfil)
+    assert set(apps) == {a.id for a in catalog.apps_for("fedora")}
+    # defaults do perfil
+    assert {a for a, v in apps.items() if v["default"]} == {"firefox", "git"}
+    # packages da base, não de outro distro
+    assert apps["firefox"]["packages"] == ["firefox"]
+    assert apps["git"]["packages"] == ["git"]
+
+
+def test_build_sh_monta_e_mapeia_o_updates_img(
+    tmp_path, orchestrator: Orchestrator, fedora_profile: Profile
+):
+    """O build.sh gera o updates.img (cpio|gzip, sem loop) e o mapeia.
+
+    O ``mkksiso -u`` faz exatamente isto: mapa o updates.img na raiz da
+    ISO e injeta ``inst.updates=hd:LABEL=...:/updates.img`` no cmdline —
+    é o caminho oficial, a detecção automática em ``images/`` não roda em
+    todos os caminhos de montagem do stage2. O guard relê a ISO e confere
+    o spoke dentro: sem ele o addon não carrega e os apps ficam fixos no
+    kickstart.
+    """
+    generated = orchestrator.generate(fedora_profile, tmp_path)
+    script = (_root(generated) / "build.sh").read_text(encoding="utf-8")
+
+    # montagem: gzip+cpio é o que o det_archive do dracut reconhece
+    assert "cpio -o -H newc --quiet | gzip -9" in script
+    # o cpio precisa estar no container (o debian slim não traz)
+    assert " ca-certificates cpio" in script
+    # mapeamento na raiz do medium, como o mkksiso -u
+    assert "-map /tmp/updates.img /updates.img" in script
+    # e o inst.updates= no mesmo cmdline do inst.ks
+    assert "inst.updates=hd:LABEL=$VOLID:/updates.img" in script
+    # guard: extrai da ISO gerada, confere o spoke e o arg no cmdline
+    assert "-extract /updates.img" in script
+    assert 'gzip -dc /tmp/upd.chk | cpio -t' in script
+    assert "inst\\.updates=" in script

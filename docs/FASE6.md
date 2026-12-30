@@ -244,6 +244,119 @@ Três armadilhas do pós-install (todas na hora de logar):
    `server,nowait` (não guarda): quem espera por `login:` depois do envio
    nunca vê. O check acumula o que chega no envio (`pending`).
 
+## Addon do Anaconda — seleção de apps na hora de instalar
+
+Sem addon, os apps ficam fixos no `%packages` do kickstart: diferente das
+outras quatro bases (Calamares netinstall), o usuário não troca na hora
+de instalar. O addon é a **API oficial** do Anaconda (não é fork): um
+pacote Python em `/usr/share/anaconda/addons/<id>/` com um spoke TUI.
+
+### Como o addon chega na ISO (o `updates.img`)
+
+O caminho é o mesmo do `mkksiso -u` (verificado no código do lorax):
+
+1. o builder gera `updates.img` — um **cpio.gz** da árvore do addon
+   (`find . | cpio -o -H newc | gzip -9`); o `det_archive` do dracut
+   reconhece o magic `\x1f\x8b` e o `unpack_archive` faz
+   `gzip -dc | cpio -iumd` — **sem loop device e sem root** (o
+   `mkefiboot` do `mkksiso` daria `EPERM` em container rootless);
+2. o xorriso mapeia na **raiz** da ISO (`-map ... /updates.img`);
+3. o cmdline ganha **`inst.updates=hd:LABEL=<volid>:/updates.img`** —
+   é o que o `mkksiso -u` injeta; o dracut espera o device por LABEL
+   (regra udev do `updates-genrules.sh`), copia e descompacta em
+   `/updates`.
+
+**Armadilha**: a primeira tentativa usou só o mapeamento em
+`images/updates.img` (detecção automática do `anaconda_auto_updates`) e o
+spoke **não apareceu** — essa detecção só roda em alguns caminhos de
+montagem do stage2. O `inst.updates=` explícito é o caminho oficial.
+
+### O que o addon faz
+
+`org_distroforge_apps/tui/spokes/apps.py` — um `NormalTUISpoke` na
+categoria `Software` que:
+
+- lê o `apps.json` gerado no build (`prepare` do `LoraxBuilder`): os apps
+  disponíveis na base com `pkgs.fodora` e quais são os defaults do perfil;
+- pré-marca o que o payload/kickstart já pediu;
+- no `apply()`, leva a marcação para o payload
+  (`payload.get_packages_selection()` → ajusta `selection.packages` →
+  `set_packages_selection`) — os apps são pacotes soltos, então os
+  desmarcados saem de `packages` e o resto do kickstart fica intacto.
+
+O spoke é não-bloqueante (`completed=True`): nunca impede o `b`.
+
+### O que o `apply()` escreve (e o que NÃO pode)
+
+A escrita no payload é **aditiva** — esta é a parte sensível, toda
+descoberta no E2E de 2026-12-29:
+
+* **Nunca remover** de `selection.packages` com `set(packages) - catalog`.
+  O `packages` do payload tem os pacotes que o **environment também pede**
+  (o dnf expande o `@^env` ali); removê-los deixava a seleção
+  inconsistente e a **resolução da transação caía no `b`** — o guest
+  resetava, a VM caía no boot da ISO e o disco ficava **vazio** (nem as
+  partições eram criadas). Isolado comparando três builds: com o
+  `set_packages_selection` inócuo (escrevendo o selection original) o `b`
+  aceitava; com a remoção, caía; sem abrir o spoke, aceitava.
+* O que **funciona**: `selection.packages = list(packages) + sorted(want
+  - set(packages))` (só adiciona) e os apps desmarcados em
+  `selection.excluded_packages`, que o dnf tira da transação sem tocar no
+  resto.
+* O **`execute()` não escreve**: ele também roda *immediately after
+  initialize* em install de kickstart (antes do payload estar pronto) —
+  escrever ali derrubava o `b` também. Só o `check` (mesmo padrão do
+  `SoftwareSpoke`).
+* O **toggle escreve também** (`_toggle` → `_write_selection`): neste TUI
+  o `apply()` (chamado no fechamento do spoke) nem sempre roda — o toggle
+  é o ponto que sabemos que acontece (o status "N of 38" muda nele).
+
+### E2E de instalação — o app extra entra de verdade
+
+```
+$ python3 df-poc/fedora-drive.py --port 4446 --extra-app neovim --apps-json ...
+→ Applications (spoke 3) + marca neovim
+  (paginando a lista de apps)          ← a lista de38 paginava; sem
+  (paginando até o fim da lista)        avançar, o Enter do número era
+  Neovim: toggle enviado                consumido pelo scroll
+→ b (begin installation)
+[ 617s] Installing ... (1297/2279)      ← 2279 RPMs = +26 sobre as2253
+                                          do kickstart puro (o neovim
+                                          e suas dependências)
+```
+
+Boot do disco instalado + login root:
+
+```
+$ rpm -q firefox git neovim
+firefox-162.0.2-1.fc45.x86_64          ← do perfil (kickstart)
+git-2.98.0-1.fc45.x86_64               ← do perfil (kickstart)
+neovim-0.13.0-2.fc45.x86_64            ← marcado NO SPOKE do addon
+$ cat /etc/distroforge-release
+NAME="Minha Distro"
+PRETTY_NAME="Minha Distro 1.0"
+```
+
+Ou seja: o usuário trocou os apps na hora de instalar e o sistema
+instalado saiu com o que ele pediu — o mesmo contrato do Calamares nas
+outras quatro bases.
+
+### Armadilhas do TUI neste addon (todas no E2E)
+
+1. **A lista de apps paginava** (`Press ENTER to continue`): o Enter que
+   vinha junto com o número era consumido pelo scroll e o toggle nunca
+   acontecia. O driver avança as páginas até o prompt do spoke antes de
+   mandar o número — e antes de fechar com `c` (o 1º `c` também era
+   consumido pelo scroll; o 2º fechava).
+2. **O `c`/`b` podiam cair dentro do spoke**: o `wait_for` genérico
+   ("Please make a selection") casava com o prompt do **spoke** (que tem
+   o mesmo texto) e não com o do resumo — o `b` ia para dentro do spoke e
+   era ignorado. O padrão do resumo é `['b' to begin installation]`.
+3. **O monitor do `Installation complete`**: o TUI do Fedora diz
+   *"Installation complete. Press ENTER to quit"* — o `finished
+   successful` do Agama não casa, e o monitor dava timeout no install
+   bem-sucedido.
+
 ## O que ainda falta
 
 * ~~**E2E de instalação**~~ — **fechado**: o `fedora-drive.py` dirigiu a
@@ -256,7 +369,12 @@ Três armadilhas do pós-install (todas na hora de logar):
   (commit `7e8db57`): environments do comps do F45 confirmados no
   `primary.xml`/`comps`, `i3-wm` (Debian) → `i3` (Fedora), teste novo
   congela os nomes.
-* **Addon do Anaconda** (fase "depois addon" do `PLAN.md` §10): um spoke
-  de seleção de apps como o `netinstall` do Calamares, embarcado via
-  `mkksiso -u updates.img`. Sem ele os apps ficam fixos no kickstart — o
-  usuário não troca na hora de instalar, diferente das outras quatro bases.
+* ~~**Addon do Anaconda**~~ — **fechado**: o `org_distroforge_apps` traz o
+  spoke "Applications" no TUI (via `updates.img` + `inst.updates=`, o
+  caminho do `mkksiso -u`), o usuário troca os apps na hora de instalar e
+  o E2E provou com o `neovim-0.13.0` no sistema instalado (ver seção
+  acima). As três armadilhas do `apply()` estão documentadas — a remoção
+  direta de `selection.packages` derrubava o install.
+* **GNOME/… no addon**: o spoke lista os apps do catálogo; os desktops
+  seguem no `%packages` do kickstart (o `Software selection` stock do
+  TUI continua sendo a tela deles).

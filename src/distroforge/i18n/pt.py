@@ -234,4 +234,5 @@ STRINGS: dict[str, str] = {
     # --------------------------------------------------------------- builders
     "builders.kiwi.missing_autoinst": "o instalador do openSUSE não escreveu {name} no overlay",
     "builders.lorax.missing_kickstart": "o instalador do Anaconda não escreveu {name} no overlay",
+    "builders.lorax.missing_addon": "o addon {name} não está na árvore de código",
 }
